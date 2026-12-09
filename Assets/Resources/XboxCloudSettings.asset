@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: XboxCloudSettings
   m_EditorClassIdentifier: Unity.Purchasing.Stores.XboxCloudServices::UnityEngine.Purchasing.XboxCloudSettings
   m_EnablePurchaseValidation: 0
-  m_CloudCodeModuleName: 
-  m_ServiceTicketFunctionName: 
-  m_ValidatePurchaseFunctionName: 
+  m_CloudCodeModuleName:
+  m_ServiceTicketFunctionName:
+  m_ValidatePurchaseFunctionName:
