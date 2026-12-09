@@ -14,6 +14,9 @@ namespace RiftDeck.UI
         void Awake()
         {
             texto = GetComponent<TMP_Text>();
+            texto.enableAutoSizing = true;
+            texto.fontSizeMin = Mathf.Min(5f, texto.fontSize);
+            texto.fontSizeMax = texto.fontSize;
             baseY = texto.rectTransform.anchoredPosition.y;
         }
 

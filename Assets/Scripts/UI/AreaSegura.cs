@@ -11,6 +11,8 @@ namespace RiftDeck.UI
     [RequireComponent(typeof(RectTransform))]
     public class AreaSegura : MonoBehaviour
     {
+        [SerializeField, Min(0)] float alturaBanner = 55f;
+
         RectTransform rect;
         Rect ultimaArea;
         Vector2Int ultimaResolucion;
@@ -18,6 +20,10 @@ namespace RiftDeck.UI
         void Awake()
         {
             rect = GetComponent<RectTransform>();
+        }
+
+        void OnEnable()
+        {
             Aplicar();
         }
 
@@ -42,7 +48,10 @@ namespace RiftDeck.UI
             max.y /= Screen.height;
             rect.anchorMin = min;
             rect.anchorMax = max;
-            rect.offsetMin = Vector2.zero;
+            var canvas = GetComponentInParent<Canvas>();
+            float escala = canvas != null ? Mathf.Max(0.01f, canvas.rootCanvas.scaleFactor) : 1f;
+            float margenInferior = alturaBanner / escala;
+            rect.offsetMin = new Vector2(0, margenInferior);
             rect.offsetMax = Vector2.zero;
         }
     }

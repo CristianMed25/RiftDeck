@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using TMPro;
 using UnityEngine;
+using RiftDeck.Monetizacion;
 
 namespace RiftDeck.UI
 {
@@ -17,6 +18,7 @@ namespace RiftDeck.UI
         public static int[] PuntosJ2 { get; private set; }
         /// <summary>Si ya se sumó el oro de esta partida (para no darlo dos veces).</summary>
         public static bool OroCobrado { get; private set; }
+        public static bool OroDuplicado { get; private set; }
 
         public static bool HayPartida => PuntosJ1 != null;
 
@@ -25,6 +27,7 @@ namespace RiftDeck.UI
             PuntosJ1 = (int[])puntosJ1.Clone();
             PuntosJ2 = (int[])puntosJ2.Clone();
             OroCobrado = false;
+            OroDuplicado = false;
         }
 
         public static void CobrarOro()
@@ -37,6 +40,15 @@ namespace RiftDeck.UI
             foreach (int p in PuntosJ1) a += p;
             foreach (int p in PuntosJ2) b += p;
             Estadisticas.RegistrarPartida(a, b);
+        }
+
+        /// <summary>Otorga una sola vez la segunda recompensa de la partida.</summary>
+        public static bool DuplicarOro()
+        {
+            if (!HayPartida || OroDuplicado) return false;
+            OroDuplicado = true;
+            Inventario.GanarOro(OroPorPartida);
+            return true;
         }
     }
 
@@ -55,9 +67,15 @@ namespace RiftDeck.UI
         [SerializeField] TMP_Text nombreJ1;
         [SerializeField] TMP_Text nombreJ2;
         [SerializeField] TMP_Text marcador;
+        [Header("Recompensa de oro")]
+        [SerializeField] UnityEngine.UI.Button botonDuplicarOro;
+        [SerializeField] TMP_Text textoBotonDuplicar;
         [Tooltip("Una fila por ronda y la última para el total")]
         [SerializeField] FilaRonda[] filas;
         [SerializeField] GameObject[] chispas;
+        bool recompensaDuplicada;
+        EstadoAnuncioRecompensado? estadoAnuncioRecompensado;
+        MonetizacionManager monetizacion;
 
         [System.Serializable]
         public class FilaRonda
@@ -67,6 +85,8 @@ namespace RiftDeck.UI
 
         void Start()
         {
+            ConectarMonetizacion();
+            recompensaDuplicada = ResultadoPartida.OroDuplicado;
             var j1 = ResultadoPartida.HayPartida ? ResultadoPartida.PuntosJ1 : new[] { 2410, 2520, 3100, 3480 };
             var j2 = ResultadoPartida.HayPartida ? ResultadoPartida.PuntosJ2 : new[] { 2180, 2600, 2870, 3050 };
             if (ResultadoPartida.HayPartida) ResultadoPartida.CobrarOro();
@@ -94,7 +114,101 @@ namespace RiftDeck.UI
             ganador.color = quien == 0 ? PaletaUI.Oro : PaletaUI.DeJugador(quien);
             oro.text = "+" + ResultadoPartida.OroPorPartida;
 
+            ActualizarBotonDuplicarOro();
             StartCoroutine(Parpadear());
+        }
+
+        void OnEnable()
+        {
+            if (botonDuplicarOro != null)
+                botonDuplicarOro.onClick.AddListener(DuplicarOro);
+            ConectarMonetizacion();
+        }
+
+        void OnDisable()
+        {
+            if (botonDuplicarOro != null)
+                botonDuplicarOro.onClick.RemoveListener(DuplicarOro);
+            if (monetizacion != null)
+            {
+                monetizacion.AlCambiarEstadoAnuncios -= ActualizarBotonDuplicarOro;
+                monetizacion.AlCambiarEstadoAnuncioRecompensado -= AlCambiarEstadoAnuncioRecompensado;
+            }
+            monetizacion = null;
+            estadoAnuncioRecompensado = null;
+        }
+
+        void ConectarMonetizacion()
+        {
+            var actual = MonetizacionManager.Instancia;
+            if (actual == monetizacion) return;
+            if (monetizacion != null)
+            {
+                monetizacion.AlCambiarEstadoAnuncios -= ActualizarBotonDuplicarOro;
+                monetizacion.AlCambiarEstadoAnuncioRecompensado -= AlCambiarEstadoAnuncioRecompensado;
+            }
+            monetizacion = actual;
+            if (monetizacion != null)
+            {
+                monetizacion.AlCambiarEstadoAnuncios += ActualizarBotonDuplicarOro;
+                monetizacion.AlCambiarEstadoAnuncioRecompensado += AlCambiarEstadoAnuncioRecompensado;
+            }
+        }
+
+        void AlCambiarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado estado)
+        {
+            estadoAnuncioRecompensado = estado;
+            ActualizarBotonDuplicarOro();
+        }
+
+        void DuplicarOro()
+        {
+            if (recompensaDuplicada || !ResultadoPartida.HayPartida)
+                return;
+            if (monetizacion == null)
+            {
+                Debug.LogWarning("PantallaResultados: MonetizacionManager no está disponible.", this);
+                return;
+            }
+
+            monetizacion.MostrarAnuncioParaDuplicar(() =>
+            {
+                if (recompensaDuplicada || !ResultadoPartida.DuplicarOro())
+                    return;
+
+                recompensaDuplicada = true;
+                estadoAnuncioRecompensado = null;
+                oro.text = $"+{ResultadoPartida.OroPorPartida * 2} ORO (¡x2!)";
+                ActualizarBotonDuplicarOro();
+            });
+        }
+
+        void ActualizarBotonDuplicarOro()
+        {
+            if (botonDuplicarOro == null) return;
+
+            bool hayPartida = ResultadoPartida.HayPartida;
+            bool sinAnuncios = monetizacion != null && monetizacion.SinAnuncios;
+            if (sinAnuncios && estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Reintentar)
+                estadoAnuncioRecompensado = null;
+            bool anuncioEnCurso = estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Cargando
+                || estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Mostrando;
+            botonDuplicarOro.interactable = hayPartida && !recompensaDuplicada
+                && monetizacion != null && !anuncioEnCurso;
+            if (textoBotonDuplicar == null) return;
+
+            if (recompensaDuplicada)
+                textoBotonDuplicar.text = "ORO DUPLICADO";
+            else if (estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Cargando)
+                textoBotonDuplicar.text = "CARGANDO ANUNCIO...";
+            else if (estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Mostrando)
+                textoBotonDuplicar.text = "VIENDO ANUNCIO...";
+            else if (estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Reintentar)
+                textoBotonDuplicar.text = "REINTENTAR ANUNCIO";
+            else if (sinAnuncios)
+                textoBotonDuplicar.text = "DUPLICAR (GRATIS)";
+            else
+                textoBotonDuplicar.text = "DUPLICAR ORO";
         }
 
         static void MostrarFila(FilaRonda fila, string etiqueta, int a, int b)
