@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ArmaPistola
   nombreCarta: Pistola
   costo: 1
-  valorBase: 5
+  valorBase: 6
   tipoDano: 1
   elementosExtra: 
   velocidad: 0

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ProhibidoSupernova
   nombreCarta: Supernova
   costo: 4
-  valorBase: 20
+  valorBase: 28
   tipoDano: 3
   elementosExtra: 
   velocidad: 0

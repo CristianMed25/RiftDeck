@@ -25,7 +25,9 @@ namespace RiftDeck.Combate
         [SerializeField] CartaSO[] cartasProhibidas;
 
         const float ProbCritico = 0.25f;
-        const double FiloPct = 10, EspecialistaPct = 30, TodoONadaPct = 20;
+        // Valores ajustados el 9 dic (provisionales)
+        const double FiloPct = 15, EspecialistaPct = 30, TodoONadaPct = 20;
+        const int TodoONadaMax = 5;
         const int ArmasRaawr = 3;
         const float ProhibidoBase = 0.125f, ProhibidoPaso = 0.025f, ProhibidoTope = 0.25f;
 
@@ -138,7 +140,7 @@ namespace RiftDeck.Combate
         /// <summary>Todo o nada: jugar toda la mano o pasar sin jugar suma +20 % acumulable.</summary>
         void SumarTodoONada(Enfrentamiento e)
         {
-            if (!e.Aumento("todo")) return;
+            if (!e.Aumento("todo") || e.todoONada >= TodoONadaMax) return;
             e.todoONada++;
             if (panelEnemigo != null) panelEnemigo.Texto($"¡TODO O NADA! +{TodoONadaPct * e.todoONada:0} %", PaletaUI.Oro);
         }

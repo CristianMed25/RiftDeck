@@ -19416,6 +19416,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 86d2905708afb8f4a8fc8d953d226708, type: 2}
   - {fileID: 11400000, guid: 34d496c00493ba64e9d88e50e41a99a0, type: 2}
   - {fileID: 11400000, guid: 597af7ad7d61df5498add40c0a638e8a, type: 2}
+  fuenteCuerpoSabotaje: {fileID: 11400000, guid: cfc15f0344aa24c42a5f9bbdee160705, type: 2}
   manoCartas: {fileID: 308009999}
   controladorTurnos: {fileID: 1186528907}
   panelEnemigo: {fileID: 2060359270}

@@ -26,7 +26,11 @@ namespace RiftDeck.Combate
         [SerializeField] Material materialPrismatico;
         [SerializeField] LluviaArsenal lluviaArsenal;
 
-        const double FactorPoker = 0.5;
+        // Valores ajustados el 9 dic (provisionales). Las cartas normales hacen ~5.5 de daño por maná.
+        // Póker ×0.3: una pareja rinde como cartas normales (~7/maná) y las manos altas premian
+        // (trío ~50, color ~90, póker ~200). Arsenal: suma de sus armas ×1 (balas), ×1.5 (misiles), ×2.5 (nuclear).
+        const double FactorPoker = 0.3;
+        const double ArsenalBalas = 1, ArsenalMisiles = 1.5, ArsenalNuclear = 2.5;
         const int MaxPokerEnZona = 5;
         const float ProbComodin = 2f / 54f;
         const int ArmasParaArsenal = 5;
@@ -182,17 +186,18 @@ namespace RiftDeck.Combate
         void DanoArsenal(List<CartaDano> l, CardView v, Enfrentamiento e)
         {
             var nivel = LluviaArsenal.NivelDe(e.arsenal);
-            double suma = e.arsenal.Sum(i => CartasEspeciales.Armas[i - 1].dano);
+            double suma = e.arsenal.Sum(i => cartasArma != null && i - 1 < cartasArma.Length && cartasArma[i - 1] != null
+                ? cartasArma[i - 1].valorBase : CartasEspeciales.Armas[i - 1].dano);
             if (nivel == LluviaArsenal.Nivel.Nuclear)
             {
-                var bomba = new CartaDano { nombre = "Bomba nuclear", valorBase = suma * 3, origen = v };
+                var bomba = new CartaDano { nombre = "Bomba nuclear", valorBase = suma * ArsenalNuclear, origen = v };
                 bomba.elementos.Add(CatalogoElementos.Radiactivo);
                 l.Add(bomba);
                 return;
             }
             bool balas = nivel == LluviaArsenal.Nivel.Balas;
             int golpes = balas ? 6 : 3;
-            double cada = suma * (balas ? 1.5 : 2) / golpes;
+            double cada = suma * (balas ? ArsenalBalas : ArsenalMisiles) / golpes;
             for (int i = 0; i < golpes; i++)
             {
                 var d = new CartaDano { nombre = (balas ? "Bala" : "Misil") + $" {i + 1}/{golpes}", valorBase = cada, origen = v, rafaga = i > 0 };

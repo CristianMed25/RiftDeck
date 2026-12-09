@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ProhibidoCataclismo
   nombreCarta: Cataclismo
   costo: 5
-  valorBase: 30
+  valorBase: 40
   tipoDano: 5
   elementosExtra: 05000000i
   velocidad: 0

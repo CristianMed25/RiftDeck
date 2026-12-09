@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ArmaMisil
   nombreCarta: Misil
   costo: 6
-  valorBase: 22
+  valorBase: 32
   tipoDano: 2
   elementosExtra: 
   velocidad: 0

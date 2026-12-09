@@ -21,9 +21,16 @@ namespace RiftDeck.UI
         GameObject moldeBoton;
         readonly List<GameObject> creados = new List<GameObject>();
         int elegido = -2;
+        TMP_FontAsset fuenteCuerpo, fuenteMolde;
+        Material materialMolde;
+
+        // VT323 solo es nítida en múltiplos de 25 px; Silkscreen en múltiplos de 8
+        static readonly float[] TamanosVT323 = { 50, 25 };
+        static readonly float[] TamanosMolde = { 16, 8 };
 
         /// <summary>Crea la pantalla al final del Canvas.</summary>
-        public static PantallaSabotaje Crear(Transform canvas, TMP_Text moldeTitulo, TMP_Text moldeTexto, GameObject moldeBoton)
+        public static PantallaSabotaje Crear(Transform canvas, TMP_Text moldeTitulo, TMP_Text moldeTexto, GameObject moldeBoton,
+            TMP_FontAsset fuenteCuerpo = null)
         {
             var go = new GameObject("PantallaSabotaje", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
             go.layer = canvas.gameObject.layer;
@@ -35,20 +42,25 @@ namespace RiftDeck.UI
             var p = go.AddComponent<PantallaSabotaje>();
             p.grupo = go.GetComponent<CanvasGroup>();
             p.moldeBoton = moldeBoton;
+            p.fuenteCuerpo = fuenteCuerpo;
+            p.fuenteMolde = moldeTexto.font;
+            p.materialMolde = moldeTexto.fontSharedMaterial;
 
             // panel Noche con borde Rosa
-            var panel = Hijo(rt, "Panel", new Vector2(0.5f, 0.5f), new Vector2(420, 260), Vector2.zero);
+            var panel = Hijo(rt, "Panel", new Vector2(0.5f, 0.5f), new Vector2(480, 296), Vector2.zero);
             var img = panel.gameObject.AddComponent<Image>();
             img.color = PaletaUI.Noche;
             var borde = panel.gameObject.AddComponent<Outline>();
             borde.effectColor = PaletaUI.Rosa; borde.effectDistance = new Vector2(2, -2);
 
-            p.titulo = Texto(panel, "Titulo", moldeTitulo, 16, new Vector2(0, 108), new Vector2(400, 24), PaletaUI.Rosa);
-            p.subtitulo = Texto(panel, "Subtitulo", moldeTexto, moldeTexto.fontSize, new Vector2(0, 84), new Vector2(400, 20), PaletaUI.Suave);
-            p.lugarCarta = Hijo(panel, "Carta", new Vector2(0.5f, 0.5f), new Vector2(120, 140), new Vector2(-120, -6));
-            p.texto = Texto(panel, "Texto", moldeTexto, moldeTexto.fontSize, new Vector2(70, 4), new Vector2(250, 140), PaletaUI.Blanco);
-            p.texto.alignment = TextAlignmentOptions.TopLeft;
-            p.filaBotones = Hijo(panel, "Botones", new Vector2(0.5f, 0.5f), new Vector2(400, 36), new Vector2(0, -104));
+            p.titulo = Texto(panel, "Titulo", moldeTitulo, 16, new Vector2(0, 126), new Vector2(460, 24), PaletaUI.Rosa);
+            p.subtitulo = Texto(panel, "Subtitulo", moldeTexto, 16, new Vector2(0, 104), new Vector2(460, 20), PaletaUI.Suave);
+            p.lugarCarta = Hijo(panel, "Carta", new Vector2(0.5f, 0.5f), new Vector2(120, 160), new Vector2(-160, -8));
+            // el texto ocupa todo lo que queda a la derecha de la carta, entre el subtítulo y los botones
+            p.texto = Texto(panel, "Texto", moldeTexto, moldeTexto.fontSize, new Vector2(66, -10), new Vector2(316, 184), PaletaUI.Blanco);
+            p.texto.alignment = TextAlignmentOptions.Left;
+            p.texto.overflowMode = TextOverflowModes.Overflow;
+            p.filaBotones = Hijo(panel, "Botones", new Vector2(0.5f, 0.5f), new Vector2(460, 36), new Vector2(0, -126));
             var h = p.filaBotones.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = 8; h.childAlignment = TextAnchor.MiddleCenter; h.childControlWidth = h.childControlHeight = false;
             h.childForceExpandWidth = h.childForceExpandHeight = false;
@@ -96,6 +108,7 @@ namespace RiftDeck.UI
             titulo.text = tituloTexto;
             subtitulo.text = sub;
             texto.text = cuerpo;
+            Ajustar();
             foreach (var c in creados) if (c != null) Destroy(c);
             creados.Clear();
             if (carta != null)
@@ -143,6 +156,29 @@ namespace RiftDeck.UI
             foreach (var c in creados) if (c != null) Destroy(c);
             creados.Clear();
             gameObject.SetActive(false);
+        }
+
+        /// <summary>El cuerpo en el tamaño nítido más grande que quepa en su caja.</summary>
+        void Ajustar()
+        {
+            var caja = texto.rectTransform.rect.size;
+            bool Cabe(TMP_FontAsset f, Material m, float tam, float interlineado)
+            {
+                texto.font = f;
+                texto.fontSharedMaterial = m;
+                texto.fontSize = tam;
+                texto.lineSpacing = interlineado;
+                var pref = texto.GetPreferredValues(texto.text, caja.x, 0);
+                return pref.y <= caja.y;
+            }
+            if (fuenteCuerpo != null)
+            {
+                foreach (float t in TamanosVT323)
+                    if (Cabe(fuenteCuerpo, fuenteCuerpo.material, t, 0)) return;
+                if (Cabe(fuenteCuerpo, fuenteCuerpo.material, 25, -16)) return;
+            }
+            foreach (float t in TamanosMolde)
+                if (Cabe(fuenteMolde, materialMolde, t, 0)) return;
         }
     }
 }

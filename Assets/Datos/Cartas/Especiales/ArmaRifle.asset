@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ArmaRifle
   nombreCarta: Rifle
   costo: 3
-  valorBase: 11
+  valorBase: 15
   tipoDano: 1
   elementosExtra: 
   velocidad: 0

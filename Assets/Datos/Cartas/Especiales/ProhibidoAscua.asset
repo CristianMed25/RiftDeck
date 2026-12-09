@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ProhibidoAscua
   nombreCarta: Ascua
   costo: 2
-  valorBase: 9
+  valorBase: 13
   tipoDano: 3
   elementosExtra: 
   velocidad: 0

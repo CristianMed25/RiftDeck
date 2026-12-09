@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ProhibidoEscarcha
   nombreCarta: Escarcha
   costo: 2
-  valorBase: 9
+  valorBase: 13
   tipoDano: 4
   elementosExtra: 
   velocidad: 0

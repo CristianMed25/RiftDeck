@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ArmaMetralleta
   nombreCarta: Metralleta
   costo: 2
-  valorBase: 8
+  valorBase: 10
   tipoDano: 1
   elementosExtra: 
   velocidad: 0

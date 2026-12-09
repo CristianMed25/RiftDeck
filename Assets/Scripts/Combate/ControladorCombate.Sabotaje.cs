@@ -32,13 +32,16 @@ namespace RiftDeck.Combate
             CatalogoElementos.Toxina, CatalogoElementos.Luz, CatalogoElementos.Oscuridad,
         };
 
+        [Tooltip("VT323 Raster: el texto del sabotaje en grande (nítida a 25 y 50)")]
+        [SerializeField] TMPro.TMP_FontAsset fuenteCuerpoSabotaje;
+
         PantallaSabotaje Pantalla()
         {
             if (pantallaSabotaje != null) return pantallaSabotaje;
             var canvas = GameObject.Find("Canvas");
             if (canvas == null || avisoJugador == null || botonJugar == null) return null;
             var molde = textoAviso != null ? textoAviso : avisoTexto;
-            pantallaSabotaje = PantallaSabotaje.Crear(canvas.transform, avisoJugador, molde, botonJugar.gameObject);
+            pantallaSabotaje = PantallaSabotaje.Crear(canvas.transform, avisoJugador, molde, botonJugar.gameObject, fuenteCuerpoSabotaje);
             return pantallaSabotaje;
         }
 

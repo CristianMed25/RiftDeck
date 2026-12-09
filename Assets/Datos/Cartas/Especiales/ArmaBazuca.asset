@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ArmaBazuca
   nombreCarta: Bazuca
   costo: 5
-  valorBase: 18
+  valorBase: 26
   tipoDano: 2
   elementosExtra: 
   velocidad: 0

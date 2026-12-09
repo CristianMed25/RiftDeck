@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ProhibidoTormenta
   nombreCarta: Tormenta
   costo: 3
-  valorBase: 14
+  valorBase: 20
   tipoDano: 4
   elementosExtra: 
   velocidad: 0

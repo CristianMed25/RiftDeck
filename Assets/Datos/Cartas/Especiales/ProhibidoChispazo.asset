@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ProhibidoChispazo
   nombreCarta: Chispazo
   costo: 2
-  valorBase: 9
+  valorBase: 13
   tipoDano: 5
   elementosExtra: 
   velocidad: 0

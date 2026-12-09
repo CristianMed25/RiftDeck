@@ -15,7 +15,7 @@ MonoBehaviour:
   id: ArmaFrancotirador
   nombreCarta: Francotirador
   costo: 4
-  valorBase: 15
+  valorBase: 22
   tipoDano: 1
   elementosExtra: 
   velocidad: 0
