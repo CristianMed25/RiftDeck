@@ -41,6 +41,14 @@ namespace RiftDeck.Combate
         public readonly List<DatosAumento> aumentos = new List<DatosAumento>();
         public int todoONada;
         public float probProhibido = 0.125f;
+        /// <summary>Racha de golpes seguidos del mismo tipo: cada golpe suma probabilidad de su estado.</summary>
+        public string rachaTipo;
+        public int rachaCuenta;
+        /// <summary>Imbuir: el físico que absorbió una marca y su elemento, por cuántos pases más dura.</summary>
+        public string imbuirFisico, imbuirElemento;
+        public int imbuirTurnos;
+        public int imbuyoEnTurno = -1;
+
         public bool Aumento(string id) => aumentos.Exists(a => a != null && a.id == id);
         /// <summary>Arcanos guardados en la mano (índices de Arcanos.asset); vuelven cada turno.</summary>
         public readonly List<int> arcanos = new List<int>();
@@ -119,6 +127,10 @@ namespace RiftDeck.Combate
                 corrosion = Cargas("corrosion"),
                 maldicion = Tiene("maldicion") ? 1 : 0,
             };
+            // Perforado: −25 % de defensa física por carga; Electrocutado: −20 % a los 6 elementos
+            int perf = Cargas("perforado");
+            if (perf > 0) foreach (var t in new[] { "cortante", "perforante", "impacto" }) b.imperil[t] = 25 * perf;
+            if (Tiene("electrocutado")) foreach (var t in new[] { "fuego", "hielo", "rayo", "toxina", "luz", "oscuridad" }) b.imperil[t] = 20;
             foreach (var r in enemigo.resistencias)
                 if (r != null && !string.IsNullOrEmpty(r.tipo)) b.res[r.tipo.ToLowerInvariant()] = r.porcentaje;
             foreach (var a in enemigo.absorbe) if (!string.IsNullOrEmpty(a)) b.absorbe.Add(a.ToLowerInvariant());

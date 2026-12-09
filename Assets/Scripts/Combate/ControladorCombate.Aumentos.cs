@@ -43,6 +43,8 @@ namespace RiftDeck.Combate
             if (e.Aumento("todo")) j.campos += TodoONadaPct * e.todoONada;
             if (e.Aumento("especialista")) j.contraDebil = EspecialistaPct;
             SumarArcanos(e, j);
+            if (e.imbuirTurnos > 0 && !string.IsNullOrEmpty(e.imbuirElemento)) { j.imbuir = e.imbuirElemento; j.imbuirFisico = e.imbuirFisico; }
+            j.puedeImbuir = e.imbuyoEnTurno != e.turno;
             return j;
         }
 

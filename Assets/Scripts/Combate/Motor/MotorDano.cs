@@ -162,12 +162,12 @@ namespace RiftDeck.Combate.Motor
             g.titulo = fusion
                 ? "Fusión [" + string.Join(" + ", grupo.Select(c => $"{c.nombre} {F(c.valorBase)}")) + "]"
                 : $"{grupo[0].nombre} {F(grupo[0].valorBase)}";
-            string imbuir = jug.imbuir ?? "";
-
             List<string> ElemsCarta(CartaDano c)
             {
                 var l = new List<string>(c.elementos ?? new List<string>());
-                if (!string.IsNullOrEmpty(c.fisico) && imbuir != "" && !l.Contains(imbuir)) l.Add(imbuir);
+                string imbuir = jug.imbuir ?? "";
+                bool suFisico = string.IsNullOrEmpty(jug.imbuirFisico) || c.fisico == jug.imbuirFisico;
+                if (!string.IsNullOrEmpty(c.fisico) && imbuir != "" && suFisico && !l.Contains(imbuir)) l.Add(imbuir);
                 return l;
             }
 
@@ -182,6 +182,19 @@ namespace RiftDeck.Combate.Motor
                 var c = grupo[0];
                 var todos = ElemsCarta(c);
                 CatalogoElementos.Compuesto comp;
+                // Imbuir: una carta física sin elemento que pega sobre una marca se la queda (la marca se
+                // gasta y no reacciona). Desde ahí, las cartas de ese físico llevan ese elemento. 1 por turno.
+                if (todos.Count == 0 && !string.IsNullOrEmpty(c.fisico) && marca != null && jug.puedeImbuir && !rafaga)
+                {
+                    g.imbuyeFisico = c.fisico;
+                    g.imbuyeElemento = marca;
+                    cad.marca = null;
+                    marca = null;
+                    jug.puedeImbuir = false;
+                    jug.imbuir = g.imbuyeElemento;
+                    jug.imbuirFisico = c.fisico;
+                    g.pasos.Add($"{cat.Nombre(c.fisico)} absorbe la marca: queda imbuido de {cat.Nombre(g.imbuyeElemento)}.");
+                }
                 if (todos.Count == 1 && marca != null && todos[0] != marca && (comp = cat.CompuestoDe(todos[0], marca)) != null)
                 {
                     E.Add(comp.Id); X = p.reaccion; reacciona = true;

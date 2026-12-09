@@ -12,7 +12,9 @@ namespace RiftDeck.Combate
     /// </summary>
     public partial class ControladorCombate
     {
-        const float ProbEstadoBase = 0.4f;
+        /// <summary>Cada golpe seguido del mismo tipo suma esto a la probabilidad de su estado (1.º 15 %, 2.º 30 %…).</summary>
+        const float ProbPorGolpe = 0.15f;
+        const float Sangrado = 0.04f;
         const float ProbBloqueo = 0.5f;
         const float FallaCeguera = 0.5f, FallaConfusion = 0.5f;
         const float Quemadura = 0.05f, Veneno = 0.04f;
@@ -105,15 +107,72 @@ namespace RiftDeck.Combate
                 else if (comp == CatalogoElementos.Destello) { yield return Poner(e, "ceguera"); puestos.Add("ceguera"); }
             }
 
-            // estado base del elemento de cada golpe que pegó (sin compuesto)
+            // racha: cada golpe (cada disparo cuenta) del mismo tipo que el anterior sube la probabilidad
+            // de su estado; si sale, la racha vuelve a 0. Los compuestos ya aplicaron su efecto.
             foreach (var g in res.golpes)
             {
-                if (g.cura || g.bloqueado || g.inmune || g.compuesto != null || g.principal == null) continue;
-                string id = EstadoBase(g.principal);
-                if (id == null || puestos.Contains(id) || !Tira(e, ProbEstadoBase)) continue;
+                if (g.cura || g.bloqueado || g.inmune || g.compuesto != null) continue;
+                string tipo = g.principal ?? g.fisico;
+                if (tipo == null) continue;
+                if (tipo == e.rachaTipo) e.rachaCuenta++;
+                else { e.rachaTipo = tipo; e.rachaCuenta = 1; }
+                string id = EstadoBase(tipo);
+                if (id == null || puestos.Contains(id) || !Tira(e, Mathf.Min(1f, ProbPorGolpe * e.rachaCuenta))) continue;
+                e.rachaCuenta = 0;
                 puestos.Add(id);
+                if (id == "aturdido" && e.enemigo.nivel >= NivelEnemigo.Elite)
+                {
+                    if (panelEnemigo != null) panelEnemigo.Texto("¡NO SE ATURDE!", PaletaUI.Suave);
+                    continue;
+                }
                 yield return Poner(e, id);
             }
+            Refrescar();
+        }
+
+        /// <summary>Resistencia efectiva de un tipo, en % (la que usa el motor, con sus debuffs).</summary>
+        static float PctEfectivo(BichoDano b, string id, ParametrosDano p)
+        {
+            double r = (b.res.TryGetValue(id, out var v) ? v : 0) - (b.imperil.TryGetValue(id, out var im) ? im : 0)
+                - (b.enfermedad + b.maldicion) * p.enfermedad;
+            if (id == "cortante" || id == "perforante" || id == "impacto") r -= b.corrosion * p.corrosion;
+            return (float)r;
+        }
+
+        /// <summary>Estados del bicho con sus turnos, la racha y el imbuir del jugador, para el panel.</summary>
+        string TextoEfectos(Enfrentamiento e)
+        {
+            var l = new List<string>();
+            foreach (var x in e.estados)
+            {
+                if (x.datos == null || x.datos.enCartas) continue;
+                string color = ColorUtility.ToHtmlStringRGB(x.datos.esBuff ? PaletaUI.Menta : PaletaUI.Rosa);
+                string cargas = x.cargas > 1 ? $" x{x.cargas}" : "";
+                string dura = x.turnos <= 0 ? "todo el combate" : x.turnos == 1 ? "1 turno" : $"{x.turnos} turnos";
+                string efecto = !string.IsNullOrEmpty(x.datos.resumen) ? $": {x.datos.resumen}" : "";
+                l.Add($"<color=#{color}>{x.datos.nombre}{cargas}</color>{efecto} ({dura})");
+            }
+            var racha = TextoRacha(e);
+            if (racha != null) l.Add($"<color=#{ColorUtility.ToHtmlStringRGB(PaletaUI.Oro)}>{racha}</color>");
+            if (e.imbuirTurnos > 0)
+                l.Add($"<color=#{ColorUtility.ToHtmlStringRGB(PaletaUI.Violeta)}>Tu {catalogo.Nombre(e.imbuirFisico)} lleva {catalogo.Nombre(e.imbuirElemento)}</color> ({(e.imbuirTurnos == 1 ? "este turno" : "2 turnos")})");
+            return string.Join("\n", l);
+        }
+
+        void MostrarEfectosEnemigo(Enfrentamiento e)
+        {
+            if (panelEnemigo == null || e?.enemigo == null) return;
+            var b = e.Bicho();
+            panelEnemigo.MostrarEfectos(e.enemigo, tiposDano, id => PctEfectivo(b, id, parametros), TextoEfectos(e));
+        }
+
+        /// <summary>Texto de la racha para el panel de resistencias: "Fuego ×3 (45 %)".</summary>
+        string TextoRacha(Enfrentamiento e)
+        {
+            if (string.IsNullOrEmpty(e.rachaTipo) || e.rachaCuenta <= 0 || EstadoBase(e.rachaTipo) == null) return null;
+            var d = EstadoPorId(EstadoBase(e.rachaTipo));
+            int pct = Mathf.RoundToInt(Mathf.Min(1f, ProbPorGolpe * (e.rachaCuenta + 1)) * 100);
+            return $"Racha {catalogo.Nombre(e.rachaTipo)} ×{e.rachaCuenta}: próximo golpe {pct} % de {(d != null ? d.nombre : "estado")}";
         }
 
         static string EstadoBase(string elemento)
@@ -125,6 +184,10 @@ namespace RiftDeck.Combate
                 case CatalogoElementos.Toxina: return "veneno";
                 case CatalogoElementos.Luz: return "ceguera";
                 case CatalogoElementos.Oscuridad: return "maldicion";
+                case CatalogoElementos.Rayo: return "electrocutado";
+                case CatalogoElementos.Cortante: return "sangrado";
+                case CatalogoElementos.Perforante: return "perforado";
+                case CatalogoElementos.Impacto: return "aturdido";
                 default: return null;
             }
         }
@@ -176,17 +239,21 @@ namespace RiftDeck.Combate
         IEnumerator TurnoEnemigo(Enfrentamiento e)
         {
             // daño por turno: % de la vida máxima × D (C7); nunca mata
-            foreach (var (id, pct) in new[] { ("quemadura", Quemadura), ("veneno", Veneno) })
+            foreach (var (id, pct, tipo, color, efecto) in new[]
+            {
+                ("quemadura", Quemadura, CatalogoElementos.Fuego, PaletaUI.Rojo, EnemyPanel.Efecto.Fuego),
+                ("veneno", Veneno, CatalogoElementos.Toxina, new Color(0.48f, 0.85f, 0.29f), EnemyPanel.Efecto.Explosion),
+                ("sangrado", Sangrado, CatalogoElementos.Cortante, new Color(0.61f, 0.12f, 0.2f), EnemyPanel.Efecto.Bala),
+            })
             {
                 if (!e.Tiene(id) || e.vidaEnemigo <= 1) continue;
-                int dano = Mathf.Min(e.vidaEnemigo - 1, MotorDano.DanoPorTurno(e.Bicho(), pct * 100, parametros));
+                int dano = Mathf.Min(e.vidaEnemigo - 1, MotorDano.DanoPorTurno(e.Bicho(), pct * 100 * e.Cargas(id), parametros));
                 if (dano <= 0) continue;
                 e.vidaEnemigo -= dano;
-                SumarPuntos(e, dano, id == "quemadura" ? CatalogoElementos.Fuego : CatalogoElementos.Toxina);
+                SumarPuntos(e, dano, tipo);
                 if (panelEnemigo != null)
                 {
-                    panelEnemigo.Impacto(dano, id == "quemadura" ? PaletaUI.Rojo : new Color(0.48f, 0.85f, 0.29f), new Vector2(0, 0.3f),
-                        id == "quemadura" ? EnemyPanel.Efecto.Fuego : EnemyPanel.Efecto.Explosion);
+                    panelEnemigo.Impacto(dano, color, new Vector2(0, 0.3f), efecto);
                     panelEnemigo.MostrarVida(e.vidaEnemigo, e.enemigo.vida);
                 }
                 Refrescar();
@@ -194,10 +261,18 @@ namespace RiftDeck.Combate
             }
             yield return RevisarPenitencia(e);
 
+            bool aturdido = e.Tiene("aturdido");
             // se gastan los turnos de los estados (0 = hasta el final del combate)
             foreach (var x in e.estados) if (x.turnos > 0) x.turnos--;
             e.estados.RemoveAll(x => x.datos.turnos > 0 && x.turnos <= 0);
             if (panelEnemigo != null) { panelEnemigo.MostrarEstados(e.estados); panelEnemigo.MostrarEscudo(e.Tiene("escudo")); }
+
+            if (aturdido)
+            {
+                if (panelEnemigo != null) panelEnemigo.Texto("¡ATURDIDO! PIERDE SU TURNO", PaletaUI.Oro);
+                yield return new WaitForSeconds(0.6f);
+                yield break;
+            }
 
             // acción: la intención anunciada al empezar el turno (Fase 8)
             switch (e.intencion)

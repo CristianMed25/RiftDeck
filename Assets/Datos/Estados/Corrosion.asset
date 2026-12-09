@@ -15,7 +15,7 @@ MonoBehaviour:
   id: corrosion
   nombre: "Corrosi\xF3n"
   descripcion: "\u221225 % de defensa f\xEDsica por carga (hasta 3)."
-  resumen: 
+  resumen: "\u221225 % de defensa f\xEDsica por carga"
   icono: {fileID: 21300000, guid: caa1f8e655cb1024a9ef2d3510780eba, type: 3}
   esBuff: 0
   turnos: 3

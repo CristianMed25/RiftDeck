@@ -56,6 +56,8 @@ namespace RiftDeck.UI
         {
             panelResistencias.SetActive(false);
             botonResistencias.onClick.AddListener(() => panelResistencias.SetActive(!panelResistencias.activeSelf));
+            // encima de la barra de vida y sus etiquetas (ahora crece hacia abajo con los estados)
+            panelResistencias.transform.SetAsLastSibling();
             posicionSprite = sprite.rectTransform.anchoredPosition;
             if (numeroFlotante != null) numeroFlotante.gameObject.SetActive(false);
             if (plantillaEstado != null) plantillaEstado.gameObject.SetActive(false);
@@ -127,6 +129,49 @@ namespace RiftDeck.UI
             }
             valor.color = !absorbe && pct == 0 ? Color.white : absorbe ? PaletaUI.Rojo : color;
             texto.color = absorbe ? PaletaUI.Rojo : color;
+        }
+
+        TMP_Text textoEfectos;
+        float altoBasePanel = -1;
+
+        /// <summary>
+        /// Resistencias efectivas (con los debuffs: Perforado, Electrocutado, Corrosión, Maldición)
+        /// y, debajo de la rejilla, la lista de estados con sus turnos y la racha. El valor de una
+        /// casilla que bajó por un debuff va en Oro.
+        /// </summary>
+        public void MostrarEfectos(DatosEnemigo datos, TiposDano tipos, System.Func<string, float> pctEfectivo, string efectos)
+        {
+            if (datos == null || panelResistencias == null) return;
+            if (rejillaResistencias != null && tipos != null)
+                for (int i = 0; i < rejillaResistencias.childCount && i < tipos.tipos.Count; i++)
+                {
+                    var t = tipos.tipos[i];
+                    float base_ = datos.Porcentaje(t.id), ef = pctEfectivo(t.id);
+                    var celda = rejillaResistencias.GetChild(i);
+                    Celda(celda, t, ef, datos.Absorbe(t.id));
+                    if (ef < base_ && !datos.Absorbe(t.id)) celda.Find("Valor").GetComponent<TMP_Text>().color = PaletaUI.Oro;
+                }
+            var rt = (RectTransform)panelResistencias.transform;
+            if (altoBasePanel < 0) altoBasePanel = rt.sizeDelta.y;
+            if (textoEfectos == null)
+            {
+                var molde = panelResistencias.transform.Find("Titulo").GetComponent<TMP_Text>();
+                textoEfectos = Instantiate(molde, panelResistencias.transform);
+                textoEfectos.name = "Efectos";
+                textoEfectos.textWrappingMode = TextWrappingModes.Normal;
+                textoEfectos.richText = true;
+                textoEfectos.alignment = TextAlignmentOptions.TopLeft;
+                textoEfectos.lineSpacing = 12;
+                var r = textoEfectos.rectTransform;
+                r.anchoredPosition = new Vector2(6, -altoBasePanel + 2);
+                r.sizeDelta = new Vector2(rt.sizeDelta.x - 12, 8);
+            }
+            bool hay = !string.IsNullOrEmpty(efectos);
+            textoEfectos.gameObject.SetActive(hay);
+            textoEfectos.text = hay ? efectos : "";
+            float alto = hay ? Mathf.Ceil(textoEfectos.GetPreferredValues(textoEfectos.text, rt.sizeDelta.x - 12, 0).y) : 0;
+            textoEfectos.rectTransform.sizeDelta = new Vector2(rt.sizeDelta.x - 12, alto);
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, altoBasePanel + (hay ? alto + 6 : 0));
         }
 
         /// <summary>Niebla (sabotaje): oculta las resistencias de este turno.</summary>

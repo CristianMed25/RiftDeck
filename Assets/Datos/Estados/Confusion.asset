@@ -15,7 +15,7 @@ MonoBehaviour:
   id: confusion
   nombre: "Confusi\xF3n"
   descripcion: "Su pr\xF3ximo ataque tiene 50 % de fallar."
-  resumen: 
+  resumen: "50 % de fallar su pr\xF3ximo ataque"
   icono: {fileID: 21300000, guid: 7d1394efb2888c443948aa4aae6e5e64, type: 3}
   esBuff: 0
   turnos: 1

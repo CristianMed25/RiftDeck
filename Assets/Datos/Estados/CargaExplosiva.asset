@@ -15,7 +15,7 @@ MonoBehaviour:
   id: explosiva
   nombre: Carga explosiva
   descripcion: "A la 3.\xAA carga detona y le quita el 20 % de su vida m\xE1xima."
-  resumen: 
+  resumen: "a la 3.\xAA carga detona (20 % de vida)"
   icono: {fileID: 21300000, guid: 7aa469cf2b559e049bde1467db2aec64, type: 3}
   esBuff: 0
   turnos: 0

@@ -73,6 +73,10 @@ namespace RiftDeck.Combate.Motor
         public double contraDebil;
         /// <summary>Elemento de Imbuir ("" = ninguno). Solo lo heredan las cartas físicas (F6).</summary>
         public string imbuir = "";
+        /// <summary>Físico imbuido ("" = todos los físicos, como en F6). Solo esas cartas heredan el elemento.</summary>
+        public string imbuirFisico = "";
+        /// <summary>Si una carta física puede absorber la marca y quedar imbuida (1 vez por turno).</summary>
+        public bool puedeImbuir;
     }
 
     /// <summary>Una carta en la zona.</summary>
@@ -133,6 +137,8 @@ namespace RiftDeck.Combate.Motor
         /// <summary>Elemento principal (el primero), para el color del golpe.</summary>
         public string principal;
         public string fisico;
+        /// <summary>Si este golpe imbuyó: qué físico y con qué elemento (null = no).</summary>
+        public string imbuyeFisico, imbuyeElemento;
     }
 
     public sealed class ResultadoJugada

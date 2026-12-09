@@ -102,5 +102,37 @@ namespace RiftDeck.Tests
             r = MotorDano.Calcular(new List<CartaDano> { Hechizo("rayo", 10) }, Golem(), jug, null, null, cat);
             Assert.AreEqual(10, r.golpes[0].valor);
         }
+
+        [Test]
+        public void Un_fisico_entre_dos_elementos_absorbe_la_marca_y_queda_imbuido()
+        {
+            var cat = CatalogoElementos.Nucleo();
+            var jug = new JugadorDano { puedeImbuir = true };
+            var tajo = new CartaDano { nombre = "Tajo", valorBase = 6, fisico = "cortante" };
+            var r = MotorDano.Calcular(new List<CartaDano> { Hechizo("fuego", 6), tajo, Hechizo("hielo", 6) }, Golem(), jug, new EstadoCadena(), null, cat);
+            Assert.AreEqual("cortante", r.golpes[1].imbuyeFisico);
+            Assert.AreEqual("fuego", r.golpes[1].imbuyeElemento);
+            // el Hielo ya no encuentra la marca de Fuego: no hay Explosivo
+            Assert.IsNull(r.golpes[2].compuesto);
+            // otro Tajo en la misma jugada ya lleva Fuego; un Martillazo no
+            jug = new JugadorDano { imbuir = "fuego", imbuirFisico = "cortante" };
+            var martillo = new CartaDano { nombre = "Martillazo", valorBase = 6, fisico = "impacto" };
+            r = MotorDano.Calcular(new List<CartaDano> { new CartaDano { nombre = "Tajo", valorBase = 6, fisico = "cortante" }, martillo }, Golem(), jug, null, null, cat);
+            CollectionAssert.Contains(r.golpes[0].elementos, "fuego");
+            CollectionAssert.IsEmpty(r.golpes[1].elementos);
+        }
+
+        [Test]
+        public void Solo_se_imbuye_una_vez()
+        {
+            var cat = CatalogoElementos.Nucleo();
+            var jug = new JugadorDano { puedeImbuir = true };
+            var cartas = new List<CartaDano> {
+                Hechizo("fuego", 6), new CartaDano { nombre = "Tajo", valorBase = 6, fisico = "cortante" },
+                Hechizo("hielo", 6), new CartaDano { nombre = "Martillazo", valorBase = 6, fisico = "impacto" } };
+            var r = MotorDano.Calcular(cartas, Golem(), jug, new EstadoCadena(), null, cat);
+            Assert.IsNotNull(r.golpes[1].imbuyeFisico);
+            Assert.IsNull(r.golpes[3].imbuyeFisico);
+        }
     }
 }

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: barrera
   nombre: Barrera
   descripcion: Anula el siguiente golpe y se gasta.
-  resumen: 
+  resumen: "anula una vez el da\xF1o por carga"
   icono: {fileID: 21300000, guid: d62f1f617663d9c4b9801933fb8f049c, type: 3}
   esBuff: 1
   turnos: 0

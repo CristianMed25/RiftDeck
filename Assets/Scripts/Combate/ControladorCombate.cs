@@ -196,6 +196,8 @@ namespace RiftDeck.Combate
                 e.vidaEnemigo = enemigo.vida;
                 e.estados.Clear();
                 e.cadena.Reiniciar();
+                e.rachaTipo = null; e.rachaCuenta = 0;
+                e.imbuirTurnos = 0; e.imbuyoEnTurno = -1;
                 e.mana.NuevoEnemigo();
                 e.turno = 0;
                 e.muerto = e.sinTurnos = false;
@@ -249,6 +251,7 @@ namespace RiftDeck.Combate
             e.absorbeTemporal.Clear();
             e.ocultoPorNiebla = false;
             e.cadena.Reiniciar();
+            e.rachaCuenta = 0;
             DecidirIntencion(e);
             if (panelEnemigo != null) panelEnemigo.OcultarResistencias(false);
             RobarMano(e);
@@ -312,6 +315,7 @@ namespace RiftDeck.Combate
             if (!e.jugoEsteTurno) { SumarTodoONada(e); yield return RevisarSabotajes(e, CondicionSabotaje.PasaSinJugar, null); }
             e.mana.TerminarTurno();
             e.cadena.Reiniciar();
+            if (e.imbuirTurnos > 0) e.imbuirTurnos--;
 
             // actúa su bicho
             if (!e.Terminado) yield return TurnoEnemigo(e);
@@ -509,6 +513,15 @@ namespace RiftDeck.Combate
             int eslabonesAntes = e.cadena.eslabones;
             var res = MotorDano.Calcular(cartas, bicho, JugadorDe(e), e.cadena, parametros, catalogo);
             e.ultimoTexto = res.Texto;
+            foreach (var g in res.golpes)
+                if (g.imbuyeFisico != null)
+                {
+                    e.imbuirFisico = g.imbuyeFisico; e.imbuirElemento = g.imbuyeElemento;
+                    e.imbuirTurnos = 2; e.imbuyoEnTurno = e.turno;
+                    if (panelEnemigo != null)
+                        panelEnemigo.Texto($"¡{catalogo.Nombre(g.imbuyeFisico)} imbuido de {catalogo.Nombre(g.imbuyeElemento)}!".ToUpperInvariant(),
+                            tiposDano != null ? tiposDano.ColorDe(g.imbuyeElemento) : PaletaUI.Oro);
+                }
             Debug.Log($"[Combate] J{e.jugador} vs {e.enemigo.nombre}\n{res.Texto}");
 
             // Rompecadenas: al llegar a 3 eslabones la cadena vuelve a ×1
@@ -660,6 +673,7 @@ namespace RiftDeck.Combate
                 hud.MostrarAumentos(p.aumentos);
             }
             if (panelEnemigo != null) { var (ti, ci) = TextoIntencion(e); panelEnemigo.MostrarIntencion(ti, ci); }
+            MostrarEfectosEnemigo(e);
             int costo = CostoZona();
             if (barraMana != null) barraMana.Mostrar(e.mana.Mana, e.mana.Maximo, e.mana.Reserva, costo);
             if (textoRonda != null) textoRonda.text = $"PISO {piso + 1}/{secuencia.Pisos}";
