@@ -1735,6 +1735,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f3b741cee6bc58f4aab58e30d11b7495, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.AreaSegura
+  alturaBanner: 55
 --- !u!1 &766461612
 GameObject:
   m_ObjectHideFlags: 0

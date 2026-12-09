@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using RiftDeck.Monetizacion;
 
 namespace RiftDeck.UI
 {
     /// <summary>
-    /// Escena Tienda: cosméticos con el oro del juego (sin dinero real ni anuncios).
-    /// Arma una tarjeta por cosmético a partir de la plantilla, filtra por pestaña y avisa
-    /// lo que pasa. El botón atrás de Android (Escape) vuelve al menú.
+    /// Escena Tienda: cosméticos con el oro del juego y compra opcional para eliminar
+    /// anuncios. Arma una tarjeta por cosmético a partir de la plantilla, filtra por
+    /// pestaña y avisa lo que pasa. El botón atrás de Android (Escape) vuelve al menú.
     /// </summary>
     public class Tienda : MonoBehaviour
     {
@@ -27,9 +28,16 @@ namespace RiftDeck.UI
         [SerializeField] UnityEngine.UI.Image destello;
         [SerializeField] Sprite[] cuadrosDestello;
         [SerializeField] string escenaMenu = "Menu";
+        [Header("Eliminar anuncios")]
+        [SerializeField] UnityEngine.UI.Button botonEliminarAnuncios;
+        [SerializeField] TMP_Text textoBotonEliminarAnuncios;
+        [Header("Restaurar compras")]
+        [SerializeField] UnityEngine.UI.Button botonRestaurarCompras;
+        [SerializeField] TMP_Text textoBotonRestaurarCompras;
 
         readonly List<ItemTienda> items = new();
         Coroutine rutinaAviso;
+        MonetizacionManager monetizacion;
 
         public TMP_FontAsset FuenteNumeros => fuenteNumeros;
         public TMP_FontAsset FuenteBotones => fuenteBotones;
@@ -58,8 +66,22 @@ namespace RiftDeck.UI
             Filtrar(0);
         }
 
-        void OnEnable() => Inventario.Cambio += RefrescarTodo;
-        void OnDisable() => Inventario.Cambio -= RefrescarTodo;
+        void OnEnable()
+        {
+            Inventario.Cambio += RefrescarTodo;
+            ConfigurarTextoBotonRestaurarCompras();
+            ConectarMonetizacion();
+        }
+
+        void OnDisable()
+        {
+            Inventario.Cambio -= RefrescarTodo;
+            if (monetizacion != null)
+                monetizacion.AlCambiarEstadoAnuncios -= ActualizarBotonEliminarAnuncios;
+            if (botonEliminarAnuncios != null)
+                botonEliminarAnuncios.onClick.RemoveListener(ComprarEliminarAnuncios);
+            monetizacion = null;
+        }
 
         void RefrescarTodo()
         {
@@ -78,6 +100,89 @@ namespace RiftDeck.UI
                 item.gameObject.SetActive(pestana == 0 || (int)item.Datos.categoria == pestana - 1);
             desplazamiento.horizontalNormalizedPosition = 0;
         }
+
+        void ConectarMonetizacion()
+        {
+            monetizacion = MonetizacionManager.Instancia;
+            if (monetizacion != null)
+                monetizacion.AlCambiarEstadoAnuncios += ActualizarBotonEliminarAnuncios;
+
+            if (botonEliminarAnuncios != null)
+            {
+                botonEliminarAnuncios.onClick.RemoveListener(ComprarEliminarAnuncios);
+                botonEliminarAnuncios.onClick.AddListener(ComprarEliminarAnuncios);
+            }
+            ActualizarBotonEliminarAnuncios();
+        }
+
+        void ActualizarBotonEliminarAnuncios()
+        {
+            if (botonEliminarAnuncios == null) return;
+
+            bool disponible = monetizacion != null;
+            bool sinAnuncios = disponible && monetizacion.SinAnuncios;
+            botonEliminarAnuncios.interactable = disponible && !sinAnuncios;
+            if (textoBotonEliminarAnuncios == null) return;
+
+            if (sinAnuncios)
+                textoBotonEliminarAnuncios.text = "¡ANUNCIOS ELIMINADOS!";
+            else if (!disponible)
+                textoBotonEliminarAnuncios.text = "Compra no disponible";
+            else
+                textoBotonEliminarAnuncios.text = "QUITAR ANUNCIOS";
+        }
+
+        void ComprarEliminarAnuncios()
+        {
+            if (monetizacion != null)
+                monetizacion.ComprarEliminarAnuncios();
+            else
+                Debug.LogWarning("Tienda: MonetizacionManager no está disponible.", this);
+        }
+
+        public void RestaurarCompras()
+        {
+            if (monetizacion != null)
+                monetizacion.RestaurarCompras();
+            else
+                Debug.LogWarning("Tienda: MonetizacionManager no está disponible para restaurar compras.", this);
+        }
+
+        public void AccionBotonRestaurarCompras()
+        {
+#if UNITY_EDITOR
+            ResetearCompraEnEditor();
+#else
+            RestaurarCompras();
+#endif
+        }
+
+        void ConfigurarTextoBotonRestaurarCompras()
+        {
+            if (textoBotonRestaurarCompras == null) return;
+
+#if UNITY_EDITOR
+            textoBotonRestaurarCompras.text = "RESET EDITOR";
+#else
+            textoBotonRestaurarCompras.text = "RESTAURAR";
+#endif
+        }
+
+#if UNITY_EDITOR
+        /// <summary>Acción de prueba enlazable a un botón desde el Inspector del Editor.</summary>
+        [ContextMenu("Pruebas/Resetear compra eliminar anuncios")]
+        public void ResetearCompraEnEditor()
+        {
+            monetizacion = MonetizacionManager.Instancia;
+            if (monetizacion != null)
+            {
+                monetizacion.ResetearCompraEnEditor();
+                ActualizarBotonEliminarAnuncios();
+            }
+            else
+                Debug.LogWarning("Tienda: MonetizacionManager no está disponible para resetear la compra.", this);
+        }
+#endif
 
         void Update()
         {
