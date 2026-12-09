@@ -150,12 +150,38 @@ namespace RiftDeck.UI
                 tipos, carta.spriteIlustracion, null, null, true, false);
             LiberarCartaGenerada();
             Carta = carta;
+            MostrarVelocidad(carta.velocidad);
             // sabotajes y respuestas no hacen daño: sin número arriba
             if (!carta.EsAtaque)
             {
                 dano.text = "";
                 franja.color = carta.categoria == CategoriaCarta.Sabotaje ? PaletaUI.Rosa : PaletaUI.Menta;
             }
+        }
+
+        TMP_Text textoVelocidad;
+
+        /// <summary>Etiqueta en la franja: RAFAGA o RAPIDA (las Lentas no llevan).</summary>
+        void MostrarVelocidad(Velocidad v)
+        {
+            if (v == Velocidad.Lenta) { if (textoVelocidad != null) textoVelocidad.text = ""; return; }
+            if (textoVelocidad == null)
+            {
+                var go = Instantiate(dano.gameObject, franja.transform);
+                go.name = "Velocidad";
+                textoVelocidad = go.GetComponent<TMP_Text>();
+                var r = (RectTransform)go.transform;
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.pivot = new Vector2(0.5f, 0.5f);
+                // justo encima de la franja, para no taparla
+                r.offsetMin = new Vector2(0, 10); r.offsetMax = new Vector2(0, 10);
+                textoVelocidad.alignment = TextAlignmentOptions.Center;
+                textoVelocidad.textWrappingMode = TextWrappingModes.NoWrap;
+                textoVelocidad.raycastTarget = false;
+                textoVelocidad.fontSize = 8;
+                textoVelocidad.characterSpacing = 0;
+            }
+            textoVelocidad.color = PaletaUI.Tinta;
+            textoVelocidad.text = v == Velocidad.Rafaga ? "RAFAGA" : "RAPIDA";
         }
 
         void OnDestroy() => LiberarCartaGenerada();
