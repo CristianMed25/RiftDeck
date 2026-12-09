@@ -47,64 +47,122 @@ Mode ni una build Android.
 
 1. **Menú**: iniciar una partida, abrir la tienda, consultar el perfil o cambiar
    la configuración.
-2. **Modo**: elegir Duelo (4 rondas) o Partida rápida (1 ronda).
-3. **Lobby**: prepara la partida local, genera una semilla compartida y muestra
-   el primer enemigo antes de comenzar.
-4. **Combate**: cada jugador recibe una mano de cinco cartas y dispone de seis
-   puntos de maná por turno. Selecciona cartas, valida su coste y pulsa
-   **JUGAR**; también puede pasar el turno.
-5. **Pasa el dispositivo**: la pantalla cubre el combate, bloquea la interacción
-   con la mano y espera a que el siguiente jugador pulse **ESTOY LISTO**.
-6. **Resultados**: presenta los puntos acumulados por ronda, determina el
-   ganador por puntuación total y entrega oro.
+2. **Modo**: elegir **Partida rápida** (1 enemigo) o **Escala** (4 pisos:
+   Normal → Medio → Élite → Jefe).
+3. **Lobby**: genera una semilla compartida y muestra el enemigo del primer piso.
+4. **Combate**: cada jugador pelea contra **su propia copia** del enemigo del
+   piso. En su turno juega cartas cuantas veces le alcance el maná y pulsa
+   **PASAR TURNO**; entonces actúa su enemigo y el teléfono pasa al otro.
+5. **Pasa el dispositivo**: tapa la pantalla hasta que el siguiente jugador pulse
+   **ESTOY LISTO**.
+6. **Resultados**: suma los puntos de todos los pisos y declara al ganador.
 
-La semilla se comparte durante la preparación para que ambos jugadores usen el
-mismo contexto de partida. La mano, puntuación, oro y opciones son locales al
-dispositivo.
+La semilla maestra se divide en flujos separados (`ModoPartida.Flujo`) para que
+una decisión no cambie el resto: enemigos, mazos y sabotajes tienen su propio
+generador.
 
 ## Combate y arquitectura
 
-El código separa el cálculo, el estado de partida y la presentación:
+| Pieza | Qué hace |
+|---|---|
+| `Combate/Motor/MotorDano.cs` | Cálculo puro (asmdef `RiftDeck.Motor`, sin Unity). Fórmula por golpe: `Daño = redondear(B × C × F × R × X × A × D × K)`, con absorción, inmunidad, imperil, marcas, reacciones, fusión, defensas planas, tope de jefe y daño por turno. |
+| `Combate/Motor/CatalogoElementos.cs` | 3 físicos, 6 elementos del núcleo y 9 compuestos activos con sus efectos. |
+| `Combate/Enfrentamiento.cs` | Estado de un jugador contra su enemigo: vida de los dos, estados, cadena, maná, mazo, descarte y sabotajes recibidos. |
+| `Combate/ModeloMana.cs` | En el turno N da N de maná (tope 10). Lo que sobra va a una reserva de 3 que se gasta después. |
+| `Combate/ControladorCombate*.cs` | Turnos, jugadas, puntaje, estados, turno del enemigo y sabotajes. Usa `GestorPartida` sin modificarlo. |
+| `UI/SecuenciaEnemigos.cs` | Pisos de cada modo; el enemigo de cada piso sale al azar de sus opciones. |
+| `UI/PantallaSabotaje.cs` | Ventana de sabotaje colocado, activado y respuesta (pantalla 7 del mockup). |
 
-- `Assets/Scripts/Combate/CombatEngine.cs` es un servicio C# puro. Calcula
-  `valorBase × multiplicadorDeResistencia` y redondea a entero con
-  `MidpointRounding.AwayFromZero`.
-- `CartaSO` contiene los datos de combate de una carta: identificador, nombre,
-  coste, valor base, tipo de daño e ilustración.
-- `ResistenciasData` guarda un multiplicador por tipo de daño. Los valores
-  iniciales son neutrales (`1.0`); los enemigos pueden definir debilidades y
-  resistencias.
-- `ControladorCombate` conecta las cartas seleccionadas con el motor, valida
-  el maná, suma puntos, actualiza el HUD y prepara el cambio de turno.
-- `GestorPartida` es una clase C# sin dependencias de Unity. Mantiene el jugador
-  activo, la ronda y la puntuación de los dos jugadores. La ronda avanza cuando
-  ambos han terminado su turno.
-- `ControladorTurnos`, `PasaDispositivo` y `ControladorFinPartida` coordinan la
-  transición local y el paso a Resultados sin duplicar las reglas de combate.
-- `CardView` y `ManoCartas` presentan las cartas y comunican la selección al
-  controlador.
+Las pruebas del motor están en `Assets/Tests/EditMode` (42 casos): **Window >
+General > Test Runner > EditMode > Run All**.
 
-Los cuatro tipos de daño son **Cortante**, **Perforante**, **Impacto** y
-**Elemental**. El enemigo también tiene vida visual; el puntaje de cada carta
-se suma al total del jugador de esa ronda.
+### Tipos de daño
 
-### Cartas, enemigos y efectos
+| Familia | Tipos |
+|---|---|
+| Físicos | Cortante, Perforante, Impacto |
+| Elementos | Fuego, Hielo, Rayo, Toxina, Luz, Oscuridad |
 
-Las referencias de datos se asignan desde el Inspector; el combate no carga
-assets mediante rutas `Assets/...` en tiempo de ejecución. El catálogo inicial
-incluye 13 cartas y los datos están en `Assets/Datos/Cartas/`. El enemigo se
-elige desde los datos de `Assets/Datos/Enemigos/`, y sus multiplicadores
-afectan el cálculo.
+Las resistencias van en **porcentaje**: negativo es DÉBIL, 0 es NORMAL, positivo
+es RESISTE, 100 % o más es INMUNE, y algunos enemigos ABSORBEN un elemento (el
+golpe los cura y corta la cadena). Cada elemento tiene un 40 % de aplicar su
+estado base (Fuego → Quemadura, Hielo → Congelado, Toxina → Veneno, Luz →
+Ceguera, Oscuridad → Maldición).
 
-El prototipo incluye aumentos, cartas especiales y estados:
+Dos cartas de elementos distintos seguidas forman un **compuesto**:
+
+| Compuesto | Receta | Efecto |
+|---|---|---|
+| Explosivo | Fuego + Hielo | Carga explosiva; a la 3.ª detona por el 20 % de la vida |
+| Radiactivo | Fuego + Rayo | Confusión |
+| Gas | Fuego + Toxina | Veneno 3 turnos |
+| Magnético | Hielo + Rayo | Quita todas las defensas |
+| Viral | Hielo + Toxina | +50 % de daño recibido por carga |
+| Corrosivo | Rayo + Toxina | −25 % de defensa física por carga |
+| Radiante | Fuego + Luz | Quita una defensa |
+| Destello | Rayo + Luz | Ceguera |
+| Eclipse | Luz + Oscuridad | Ignora la resistencia y la absorción |
+
+### Puntaje por piso (provisional)
+
+- Daño útil hecho, más el 25 % del sobrante.
+- Bono por matar: Normal 40, Medio 80, Élite 120, Jefe 200, y +10 por cada turno sobrante.
+- Estilo: +3 por golpear una debilidad, +5 por reacción o fusión, +10 por una cadena de 4 eslabones o más.
+- Cada enemigo tiene un límite de 8 turnos (12 el jefe). El jugador tiene 30 PV;
+  si llega a 0 queda noqueado en ese piso. Entre pisos recupera 10 PV.
+
+### Velocidades y sabotaje
+
+| Velocidad | Regla |
+|---|---|
+| Lenta | Se pone en la zona y se resuelve con JUGAR. |
+| Rápida | Además sirve para responder a un sabotaje. |
+| Ráfaga | Se resuelve al tocarla; no suma eslabón ni activa sabotajes. |
+
+Los sabotajes se colocan **boca abajo en el lado del rival** y se pagan con la
+**reserva**. Cada jugador puede tener 2 boca abajo y colocar 1 por turno. El
+rival ve cuántos tiene, pero no cuáles. Cuando se activa uno, el juego se
+detiene y el rival puede responder con **una** carta Rápida.
+
+| Sabotaje | Se activa cuando el rival… | Efecto |
+|---|---|---|
+| Cebo elemental | juega el elemento elegido | Su enemigo absorbe ese elemento este turno |
+| Niebla | empieza su turno | Oculta las resistencias de su enemigo ese turno |
+| Rompecadenas | llega a 3 eslabones | Su cadena vuelve a ×1.0 |
+| Impuesto | gasta reserva | Pierde 1 de reserva más |
+| Escudo prestado | juega una carta Lenta de costo 4+ | Su enemigo gana Barrera |
+| Pánico | pasa sin jugar | Su próximo turno empieza con 1 de maná menos |
+
+Respuestas: **Disipar** (Rápida, anula el sabotaje), **Reflejo** (Rápida, lo
+devuelve boca abajo a quien lo puso) y **Previsión** (Ráfaga, muestra tus
+sabotajes en el lado del rival). El mazo de cada jugador lleva 3 sabotajes al
+azar y las 3 respuestas.
+
+### Enemigos y estados
+
+| Enemigo | Nivel | Vida | Rasgo |
+|---|---|---|---|
+| Diablillo / Engendro | Normal | 70 / 80 | — |
+| Gólem de hielo / de magma | Medio | 160 / 180 | Resisten su elemento al 100 % |
+| Espectro | Élite | 250 | Absorbe Fuego |
+| Caballero | Jefe | 220 | Bloquea el 50 % de las veces, absorbe Luz, se levanta una vez ("¡NO CAE!") y lanza Penitencia al 50 % de vida |
 
 | Estado | Efecto |
 |---|---|
-| Escudo | Bloquea el daño durante el turno protegido. |
-| Defensa mayor | Reduce el daño recibido; el Caballero puede recuperarse al llegar a cero y obtener esta defensa. |
-| Vulnerable | Aumenta el daño recibido por el enemigo durante una duración limitada. |
-| Quemadura | Aplica daño periódico al pasar turno, sin reducir la vida por debajo de cero. |
-| Penitencia | Aumenta temporalmente el coste de las cartas afectadas de la mano. |
+| Escudo | Anula el daño de ese turno. |
+| Defensa mayor | Recibe la mitad del daño. |
+| Congelado (Vulnerable) | Recibe +25 % de daño. |
+| Quemadura / Veneno | Pierde el 5 % / 4 % de su vida al pasar turno; nunca lo mata. |
+| Ceguera / Confusión | Su próximo ataque tiene 50 % de fallar. |
+| Corrosión, Viral, Maldición | Bajan su defensa o resistencias por cargas o turnos. |
+| Carga explosiva | A la 3.ª carga detona por el 20 % de su vida máxima. |
+| Barrera | Anula el siguiente golpe. |
+| Penitencia | +1 de costo a las cartas de la mano hasta jugarlas. |
+
+### Aumentos y cartas especiales
+
+Los scripts de aumentos, arcanos, hechizos prohibidos, Arsenal y póker siguen en
+el proyecto, pero **todavía no están conectados** al combate nuevo.
 
 Los aumentos se agrupan por calidad:
 
@@ -121,11 +179,13 @@ prototipo desde Unity.
 
 Para crear contenido:
 
-- Cartas: **Create > RiftDeck > Combate > Carta**; configura coste, daño, tipo e
-  ilustración y añade la referencia al catálogo de `MazoInicializador` en la
-  escena Combate.
-- Resistencias: **Create > RiftDeck > Combate > Resistencias**; establece un
-  multiplicador para cada `TipoDano`.
+- Cartas: **Create > RiftDeck > Combate > Carta**; configura costo, daño, tipo,
+  elementos extra, velocidad y categoría (ataque, sabotaje o respuesta). Las de
+  ataque van al catálogo de `MazoInicializador`; las de sabotaje y respuesta, a
+  las listas de `ControladorCombate` en la escena Combate.
+- Enemigos: assets `DatosEnemigo` en `Assets/Datos/Enemigos/` (vida, ataque,
+  límite de turnos, resistencias en porcentaje y absorciones). Se agregan a un
+  piso de `Assets/Datos/SecuenciaRapida.asset` o `SecuenciaEscala.asset`.
 - Aumentos: crea un asset `DatosAumento` y añade sus datos al catálogo usado
   por la pantalla de aumentos.
 - Cosméticos: crea datos `DatosCosmetico` y añádelos al catálogo de Tienda.
