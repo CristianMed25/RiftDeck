@@ -11,7 +11,7 @@ namespace RiftDeck.UI
     /// </summary>
     public class ManaBar : MonoBehaviour
     {
-        public const int MaxMana = 6;
+        public const int MaxMana = 10;
         public const int MaxReserva = 3;
 
         static readonly Color Bloqueada = new Color(0.106f, 0.063f, 0.2f, 0.6f);
@@ -30,12 +30,14 @@ namespace RiftDeck.UI
             maximo.text = "/" + maxTurno;
 
             for (int i = 0; i < gemas.Length; i++)
+                if (gemas[i] != null)
                 gemas[i].color = i >= maxTurno ? Bloqueada
                     : i >= mana ? PaletaUI.Hueco
                     : i >= mana - deMana ? PaletaUI.Oro
                     : PaletaUI.Azul;
 
             for (int i = 0; i < reserva.Length; i++)
+                if (reserva[i] != null)
                 reserva[i].color = i >= enReserva ? PaletaUI.Hueco
                     : i >= enReserva - deReserva ? PaletaUI.Oro
                     : PaletaUI.VioletaReserva;
