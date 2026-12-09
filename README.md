@@ -1,222 +1,256 @@
 # RiftDeck
 
-Roguelike táctico de cartas para 2 jugadores en el mismo teléfono. Unity **6000.6.7f1**, Android, solo horizontal, pixel art a 640×360 (escala ×3).
+RiftDeck es un prototipo de roguelike táctico de cartas para **dos jugadores en
+el mismo dispositivo**. Los jugadores comparten el teléfono y se lo pasan entre
+turnos; no hay una modalidad en línea.
 
-Abrir el proyecto con esa versión exacta de Unity. Las escenas están en `Assets/Scenes/` y se juega desde **Menu**.
+| Dato | Valor |
+|---|---|
+| Motor | Unity **6000.6.7f1** |
+| Plataforma objetivo | Android, orientación horizontal |
+| Resolución de referencia visual | 640 × 360, arte pixel art |
+| Escena inicial | `Assets/Scenes/Menu.unity` |
+| Entrada de UI | Input System (`InputSystemUIInputModule`) |
 
-## Sistema de combate
+El proyecto está en desarrollo: las cifras de cartas, enemigos, aumentos y
+precios son valores de prototipo y todavía requieren balance.
 
-El combate real (no provisional) está integrado de punta a punta con la gestión
-de partida y la interfaz:
+## Abrir y ejecutar
 
-- `CombatEngine` (`Assets/Scripts/Combate/`) es un servicio C# puro, sin Unity
-  ni UI: calcula `Puntos = redondeo(valorBase * multiplicadorDeResistencia)` a
-  partir de una `CartaSO` y un `ResistenciasData`.
-- `ControladorCombate` conecta la selección de cartas, el maná, el daño, la
-  puntuación, la vida del enemigo, el descarte, el robo y el HUD. Cada turno
-  hay **6 puntos de maná**; el costo se valida al mover la carta a la zona de
-  juego y se descuenta al pulsar **JUGAR**.
-- `RiftDeck.Partida.GestorPartida` mantiene los dos jugadores locales, la
-  ronda y los puntos, independiente de la UI y del combate.
-  `ControladorTurnos` tapa la pantalla con `PasaDispositivo`, alterna el
-  jugador activo y ejecuta el callback que reparte la siguiente mano.
-  `ControladorFinPartida` guarda el resultado en `ResultadoPartida` y carga
-  `Resultados` cuando la partida termina (4 rondas en Duelo, 1 en Partida
-  rápida — lo decide `ModoPartida.Rondas`, elegido en la pantalla `Modo`).
-- La UI sigue usando `RiftDeck.UI.CardView` y `ManoCartas`.
-  `CardView.BindCarta` conecta la `CartaSO` real con el mismo render visual
-  que ya existía.
-- `MazoInicializador` mantiene un mazo dinámico con las cartas de
-  `Assets/Datos/Cartas/` y reparte una mano de **5 cartas**, con el dorso
-  cosmético equipado en la Tienda.
-- `EnemyPanel` actualiza la vida del enemigo y reproduce el efecto de ataque
-  según el tipo de daño de la carta jugada (fuego, bala, explosión o rayo).
-- Cada carta jugada llama `Estadisticas.SumarDano`, así que la pantalla
-  Perfil refleja el daño real hecho por tipo, no solo partidas/victorias.
+1. Instala Unity Editor **6000.6.7f1** desde Unity Hub. Para compilar Android,
+   instala también Android Build Support, Android SDK & NDK Tools y OpenJDK.
+2. Abre el repositorio como proyecto Unity y espera a que Package Manager
+   resuelva las dependencias de `Packages/manifest.json`.
+3. Abre `Assets/Scenes/Menu.unity` y pulsa **Play**.
+4. Para generar una build, selecciona Android en Build Profiles. Las escenas
+   habilitadas están en `ProjectSettings/EditorBuildSettings.asset`; `Menu` es
+   la primera.
 
-### Assets de prueba del combate
+Paquetes principales: Input System 1.20.1, Unity Ads 4.22.0, Unity IAP 5.6.2,
+URP 17.6.0 y uGUI 2.6.0. Las versiones completas se mantienen en el manifiesto.
 
-Las cartas iniciales están en `Assets/Datos/Cartas/` (13 en total, repartidas
-entre los cuatro tipos de daño) y referencian sprites reales de
-`Assets/Art/Terceros/Cartas/Hechizos/` mediante referencias serializadas de
-Unity. El enemigo inicial por defecto es `Assets/Datos/Enemigos/Caballero.asset`
-(la pantalla `Lobby` puede elegir otro según la semilla compartida); sus
-cuadros de animación están en `Assets/Art/Terceros/Enemigos/`. No se usan
-rutas `Resources.Load` ni cadenas `Assets/...` en tiempo de ejecución.
+### Comprobación de compilación C#
 
-Para agregar más cartas: **Create > RiftDeck > Combate > Carta**, configura
-`nombreCarta`, `costo`, `valorBase`, `tipoDano` y `spriteIlustracion`, y
-agrégala a `cartasIniciales`/`catalogoCartas` en el `MazoInicializador` de la
-escena `Combate`. Los números de cartas, enemigos y aumentos siguen siendo
-orientativos, pensados para que el prototipo se pueda demostrar.
+El proyecto contiene los archivos de solución generados por Unity. Con el SDK
+de .NET disponible:
 
-## Efectos de estado (buffs y debuffs)
+```powershell
+dotnet restore Assembly-CSharp.csproj
+dotnet build Assembly-CSharp.csproj --no-restore
+```
 
-Todos funcionan en el combate de prueba. Cada uno es un asset `DatosEstado` en `Assets/Datos/Estados/` con su ícono de Spire of Ash. Al pararse sobre el ícono del enemigo, o sobre una carta afectada, se ve qué hace y cuánto dura.
+La ejecución principal y la validación visual deben hacerse también desde el
+Editor de Unity o en un dispositivo; la compilación .NET no sustituye Play
+Mode ni una build Android.
 
-| Estado | Tipo | Va en | Qué hace | Dura | Quién lo pone | Animación | Texto en combate |
-|---|---|---|---|---|---|---|---|
-| **Escudo** | Buff | Enemigo | Anula todo el daño | 1 turno | Caballero, al pasar turno (50 %) | Animación BLOCK, flechas que suben e ícono de escudo | "ESCUDO" en menta, etiqueta ESCUDO, aviso "se protege", "¡Este turno lo bloquea!" en el detalle y "Bloqueado" al pegarle |
-| **Defensa mayor** | Buff | Enemigo | Recibe la mitad del daño (×0.5) | Hasta el final del combate | Caballero, la 1.ª vez que su vida llega a 0: se cura **toda la vida** y gana el buff | Cruces verdes, la barra se llena y flechas que suben | "+1.500" en menta, "DEFENSA MAYOR" y aviso "¡NO CAE!" |
-| **Vulnerable** | Debuff | Enemigo | Recibe +25 % de daño (×1.25) | 2 turnos | Hechizos de hielo (Escarcha, Tormenta y Cataclismo) | Flechas que bajan | "VULNERABLE" en rosa; el detalle de la carta muestra "estados x1.25" |
-| **Quemadura** | Debuff | Enemigo | Pierde el 5 % de su vida máxima cada vez que se pasa el turno (no lo puede matar) | 3 turnos | Hechizos de fuego (Ascua, Supernova y Cataclismo) | Flechas que bajan; al pasar turno, llama y número | "QUEMADURA" en rosa |
-| **Penitencia** | Debuff | Cartas | **Todas** las cartas que hay en la mano en ese momento cuestan +1 | Hasta el final del combate (o hasta jugar la carta) | Caballero, **una sola vez**: la primera vez que su vida baja a la mitad (por una jugada o por la Quemadura) | Ataque del Caballero con destellos rojos, flechas rojas sobre cada carta y el costo que salta y queda en rojo sobre la gema oscura | "PENITENCIA" en rojo sobre el Caballero, la pista "Penitencia: N cartas +1 de costo" y, en la carta, "Penitencia = +1 de costo · Dura hasta el final del combate" |
+## Flujo de juego
 
-- Las cartas que llegan a la mano **después** de la Penitencia no la tienen: al pararse sobre ellas solo sale su descripción.
-- Como el combate de prueba reparte una mano nueva cada turno, las cartas con Penitencia **vuelven a la mano de ese jugador cada turno**, todavía en rojo, hasta que las juegue o muera el Caballero. Las especiales (hechizos, armas y Arsenal) también se quedan marcadas.
-- El umbral se cambia con `umbralEstadoCartas` en `Caballero.asset` (0.5 = la mitad de la vida).
-- **Agregar un estado nuevo:** crea un asset con *Create > RiftDeck > Estado*. Si usa campos que ya existen (`danoRecibido`, `anulaDano`, `danoPorTurno` o `costoExtra`), funciona sin código; solo hay que decidir quién lo pone.
+1. **Menú**: iniciar una partida, abrir la tienda, consultar el perfil o cambiar
+   la configuración.
+2. **Modo**: elegir Duelo (4 rondas) o Partida rápida (1 ronda).
+3. **Lobby**: prepara la partida local, genera una semilla compartida y muestra
+   el primer enemigo antes de comenzar.
+4. **Combate**: cada jugador recibe una mano de cinco cartas y dispone de seis
+   puntos de maná por turno. Selecciona cartas, valida su coste y pulsa
+   **JUGAR**; también puede pasar el turno.
+5. **Pasa el dispositivo**: la pantalla cubre el combate, bloquea la interacción
+   con la mano y espera a que el siguiente jugador pulse **ESTOY LISTO**.
+6. **Resultados**: presenta los puntos acumulados por ronda, determina el
+   ganador por puntuación total y entrega oro.
 
-![El Caballero lanza Penitencia](Docs/capturas/penitencia_lanzar.png)
-![Carta con Penitencia](Docs/capturas/penitencia_carta.png)
-![Toda la mano con Penitencia](Docs/capturas/penitencia_todas.png)
-![Carta sin estados](Docs/capturas/carta_sin_estados.png)
-![Quemadura](Docs/capturas/quemadura.png)
-![El Caballero se cura toda la vida](Docs/capturas/caballero_curar.png)
-![No cae](Docs/capturas/caballero_no_cae.png)
-![Explicación de un estado](Docs/capturas/estado_tooltip.png)
+La semilla se comparte durante la preparación para que ambos jugadores usen el
+mismo contexto de partida. La mano, puntuación, oro y opciones son locales al
+dispositivo.
 
-### Cifras del costo
-Son blancas con contorno de Tinta y el color lo pone el código, así que no hace falta un sprite por color ni por carta. Las grandes van en la gema de las cartas normales y las chicas en el anillo de las cartas de Spire.
+## Combate y arquitectura
 
-![Cifras](Docs/capturas/cifras.png)
+El código separa el cálculo, el estado de partida y la presentación:
+
+- `Assets/Scripts/Combate/CombatEngine.cs` es un servicio C# puro. Calcula
+  `valorBase × multiplicadorDeResistencia` y redondea a entero con
+  `MidpointRounding.AwayFromZero`.
+- `CartaSO` contiene los datos de combate de una carta: identificador, nombre,
+  coste, valor base, tipo de daño e ilustración.
+- `ResistenciasData` guarda un multiplicador por tipo de daño. Los valores
+  iniciales son neutrales (`1.0`); los enemigos pueden definir debilidades y
+  resistencias.
+- `ControladorCombate` conecta las cartas seleccionadas con el motor, valida
+  el maná, suma puntos, actualiza el HUD y prepara el cambio de turno.
+- `GestorPartida` es una clase C# sin dependencias de Unity. Mantiene el jugador
+  activo, la ronda y la puntuación de los dos jugadores. La ronda avanza cuando
+  ambos han terminado su turno.
+- `ControladorTurnos`, `PasaDispositivo` y `ControladorFinPartida` coordinan la
+  transición local y el paso a Resultados sin duplicar las reglas de combate.
+- `CardView` y `ManoCartas` presentan las cartas y comunican la selección al
+  controlador.
+
+Los cuatro tipos de daño son **Cortante**, **Perforante**, **Impacto** y
+**Elemental**. El enemigo también tiene vida visual; el puntaje de cada carta
+se suma al total del jugador de esa ronda.
+
+### Cartas, enemigos y efectos
+
+Las referencias de datos se asignan desde el Inspector; el combate no carga
+assets mediante rutas `Assets/...` en tiempo de ejecución. El catálogo inicial
+incluye 13 cartas y los datos están en `Assets/Datos/Cartas/`. El enemigo se
+elige desde los datos de `Assets/Datos/Enemigos/`, y sus multiplicadores
+afectan el cálculo.
+
+El prototipo incluye aumentos, cartas especiales y estados:
+
+| Estado | Efecto |
+|---|---|
+| Escudo | Bloquea el daño durante el turno protegido. |
+| Defensa mayor | Reduce el daño recibido; el Caballero puede recuperarse al llegar a cero y obtener esta defensa. |
+| Vulnerable | Aumenta el daño recibido por el enemigo durante una duración limitada. |
+| Quemadura | Aplica daño periódico al pasar turno, sin reducir la vida por debajo de cero. |
+| Penitencia | Aumenta temporalmente el coste de las cartas afectadas de la mano. |
+
+Los aumentos se agrupan por calidad:
+
+| Calidad | Aumentos |
+|---|---|
+| Plata | Filo afilado, Mano grande, Alcancía |
+| Oro | Golpe crítico, Maná rápido, Especialista, Todo o nada |
+| Prismático | Arcanos mayores, Hechizos prohibidos, RAAWRMERICA!!, Póker |
+
+Entre las cartas y mecánicas especiales hay arcanos que combinan sus efectos,
+hechizos elementales, un Arsenal de armas y manos de póker. Los datos de cartas,
+enemigos, estados y aumentos están separados en assets para poder ajustar el
+prototipo desde Unity.
+
+Para crear contenido:
+
+- Cartas: **Create > RiftDeck > Combate > Carta**; configura coste, daño, tipo e
+  ilustración y añade la referencia al catálogo de `MazoInicializador` en la
+  escena Combate.
+- Resistencias: **Create > RiftDeck > Combate > Resistencias**; establece un
+  multiplicador para cada `TipoDano`.
+- Aumentos: crea un asset `DatosAumento` y añade sus datos al catálogo usado
+  por la pantalla de aumentos.
+- Cosméticos: crea datos `DatosCosmetico` y añádelos al catálogo de Tienda.
 
 ## Pantallas
 
-| Escena | Qué hay |
+| Escena | Función |
 |---|---|
-| `Menu` | Splash (solo la primera vez), menú con JUGAR, TIENDA, PERFIL, Configuración y Créditos, y el oro |
-| `Modo` | Duelo local (4 rondas) o Partida rápida (1 ronda) |
-| `Lobby` | "¡Duelo listo!": J1 contra J2, la semilla compartida, el primer enemigo y la cuenta 3-2-1 |
-| `Perfil` | Estadísticas de cada jugador en este teléfono y los últimos duelos |
-| `Combate` | La partida: enemigos por ronda, mano de cartas, maná con reserva, aumentos y arcanos |
-| `Tienda` | Cosméticos con el oro del juego (dorsos, tapetes y efectos); sin dinero real |
-| `Configuracion` | Sonido, vibración, calidad, velocidad de animación, nombres de los jugadores, cómo jugar y borrar progreso |
-| `Creditos` | Equipo, arte de terceros con su autor, fuentes y universidad |
-| `Resultados` | Ganador, puntos por ronda, oro ganado, REVANCHA y MENÚ |
+| `Menu` | Entrada al juego, accesos a Tienda, Perfil, Configuración y Créditos. |
+| `Modo` | Duelo de cuatro rondas o partida rápida de una ronda. |
+| `Lobby` | Preparación del duelo local, semilla y enemigo inicial. |
+| `Combate` | Cartas, maná, HUD, enemigo y turnos. |
+| `Resultados` | Ganador, puntuación por ronda, recompensa y revancha. |
+| `Tienda` | Cosméticos comprados con oro y opción para quitar anuncios. |
+| `Perfil` | Estadísticas locales y duelos recientes. |
+| `Configuracion` | Sonido, vibración, calidad, velocidad, nombres y borrado de progreso. |
+| `Creditos` | Créditos del equipo y de los recursos usados. |
 
-"Pasa el dispositivo" no es una escena: es una pantalla que tapa el `Combate` entre turnos. La lógica de turnos y de fin de partida es del integrante 3 (`GestorPartida`, `ControladorTurnos`, `ControladorFinPartida`), ya conectada al combate real del integrante 1.
-
-### Splash y menú
-![Splash](Docs/capturas/splash.png)
-![Menú](Docs/capturas/menu.png)
-
-### Modo
-JUGAR lleva aquí. La opción elegida lleva marco Oro y la etiqueta ELEGIDO.
-
-![Modo](Docs/capturas/modo.png)
-
-### Preparación del duelo (Lobby)
-Es la versión local de la pantalla 5 del mockup. Los dos jugadores reciben las mismas cartas y enemigos porque comparten la semilla (el código #XXX-XXX). El enemigo que se muestra es el primero del combate. Cuenta 3, 2, 1 y empieza.
-
+![Menú principal](Docs/capturas/menu.png)
+![Selección de modo](Docs/capturas/modo.png)
 ![Lobby](Docs/capturas/lobby.png)
-
-### Perfil
-Victorias, porcentaje ganado, récord y estilo de daño (qué tipo usa más) de cada jugador, y los últimos 3 duelos. Todo se guarda en el teléfono (`Estadisticas`).
-
-![Perfil](Docs/capturas/perfil.png)
-
-La pantalla 7 del mockup (Sabotaje) no se hizo porque en el juego local no hay mecánica de sabotaje.
-
-### Combate
-Pasa el dedo por la mano para ver el detalle de cada carta (daño contra el enemigo actual). Arrastra o toca las cartas para ponerlas en la zona y pulsa JUGAR.
-
 ![Combate](Docs/capturas/combate.png)
-
-Cada enemigo tiene su gimmick. El Caballero puede bloquear todo el daño del turno siguiente:
-
-![Caballero con escudo](Docs/capturas/caballero_escudo.png)
-
-Las cartas salen del mazo boca abajo, con el dorso equipado en la Tienda, y se voltean al llegar a la mano. Al jugar una, viene hacia la cámara (al centro y al doble) y baja a su lugar en la zona. Las dos animaciones están tomadas del Deckbuilder Kit.
-
-![Reparto de cartas](Docs/capturas/carta_reparto.png)
-![Carta hacia la cámara](Docs/capturas/carta_presentar.png)
-
-### Pasa el dispositivo
-Al pulsar PASAR TURNO, el enemigo actúa y la pantalla se tapa por completo para que no se vea la mano del otro. El nombre va en el color de quien recibe el teléfono y la partida sigue cuando toca ESTOY LISTO.
-
-![Pasa el dispositivo](Docs/capturas/pasa_dispositivo.png)
-
-### Selección de aumento (estilo TFT)
-Hay 3 por partida (plata, oro y prismático, el último siempre prismático) y los dos jugadores reciben las mismas opciones. El prismático tiene un relleno iridiscente con relieve y se inclina con el dedo.
-
-![Elegir aumento](Docs/capturas/aumentos.png)
-
-### Arcanos mayores (aumento prismático)
-Llega un tarot por turno. Si juegas 1, duplica el daño de su tipo. Si juegas 3, forman un trío con bono permanente (máximo 5 tríos).
-
-![Arcano en la mano](Docs/capturas/arcano_en_mano.png)
-![Trío de arcanos](Docs/capturas/trio_arcano.png)
-
-### Otros prismáticos y Todo o nada
-- **Hechizos prohibidos:** usan el marco y las ilustraciones de Spire of Ash, con el borde dorado en prismático con relieve (refleja la luz). Cada turno hay un 12.5 % de robar un hechizo, y sube un 2.5 % por cada turno sin suerte hasta el 25 %. Ahí sale el 5 o el 6 (85/15), y si tampoco sale, el turno siguiente llega seguro el Cataclismo. Cada elemento distinto en la jugada duplica el daño.
-- **RAAWRMERICA!!:** esconde 3 armas en el mazo. Cada arma jugada se suma al Arsenal, que con 5 suelta una lluvia de balas y con 7 una de misiles. Si juntas las 6 armas distintas, cae una bomba nuclear con hongo. Quien le hace el 20 % de la vida a un enemigo gana un arma.
-- **Póker:** la mano pasa a ser de cartas de póker y el daño sale de la mano que armes (pareja, color, full...). Cada palo es un tipo de daño. A veces sale el comodín (prismático): vale por la carta que mejor complete la mano.
-- **Todo o nada (oro):** jugar toda la mano o pasar sin jugar sube el multiplicador de daño +0.2 cada vez.
-
-Los marcos son de Deckbuilder Kit Free y Pixel Cards Lite.
-
-![Cartas especiales en la mano](Docs/capturas/prismaticos_cartas.png)
-![Lluvia de misiles del Arsenal](Docs/capturas/arsenal.png)
-![Mano de póker](Docs/capturas/poker.png)
-
-### Lista de aumentos
-Los marcos de plata y oro son de metal pulido (shader `UIMetal`, materiales `Plata` y `Oro`). Los prismáticos usan el arcoíris (`UIPrismatico`).
-
-| Calidad | Aumento | Qué hace |
-|---|---|---|
-| Plata | Filo afilado | +10 % de daño con todas tus cartas |
-| Plata | Mano grande | Robas 1 carta más en cada mano |
-| Plata | Alcancía | Empiezas cada turno con +1 de reserva |
-| Oro | Golpe crítico | Cada jugada tiene 25 % de probabilidad de hacer el doble |
-| Oro | Maná rápido | Tu maná máximo sube de 2 en 2 |
-| Oro | Especialista | +30 % de daño con el tipo al que el enemigo es débil |
-| Oro | Todo o nada | Jugar toda la mano o pasar sin jugar: +0.2 al multiplicador, acumulable |
-| Prismático | Arcanos mayores | Un arcano por turno. 3 juntos: bono permanente (máx. 5). 1 solo: efecto rápido |
-| Prismático | Hechizos prohibidos | 12.5 % por turno de robar un hechizo (+2.5 % por turno sin suerte). Cada elemento distinto x2 |
-| Prismático | RAAWRMERICA!! | 3 de las 6 armas van a tu mazo. Arsenal: 5 balas, 7 misiles, las 6 distintas = bomba nuclear |
-| Prismático | Póker | La mano pasa a ser de póker y el daño sale de la mano que armes. Puede salir el comodín |
-
-**Total: 11** (3 de plata, 4 de oro y 4 prismáticos).
-
-#### ¿Cuántos hacen falta para que haya variedad?
-En cada partida hay 3 ofertas, una de cada calidad, y cada oferta muestra 3 aumentos de esa calidad. Con *n* aumentos en una calidad:
-
-| *n* por calidad | Tríos distintos posibles | Cada aumento sale en… | Misma oferta que la partida anterior |
-|---|---|---|---|
-| 3 | 1 | todas las partidas | siempre |
-| 4 | 4 | 3 de cada 4 partidas | 25 % |
-| 5 | 10 | 3 de cada 5 partidas | 10 % |
-| **6** | **20** | **1 de cada 2 partidas** | **5 %** |
-| 8 | 56 | 3 de cada 8 partidas | 1.8 % |
-
-- **Mínimo recomendado: 6 por calidad, 18 en total.** Así cada aumento sale en la mitad de las partidas y casi nunca se repite la misma oferta.
-- **Faltan 7:** 3 de plata (hoy la oferta de plata es siempre la misma), 2 de oro y 2 prismáticos.
-- Con 8 por calidad (24 en total) ya se siente como TFT, donde no sabes qué te va a tocar.
-
-### Tienda
+![Pantalla de cambio de dispositivo](Docs/capturas/pasa_dispositivo.png)
 ![Tienda](Docs/capturas/tienda.png)
-
-Comprar pide un segundo toque. Si te falta oro, te avisa cuánto:
-
-![Comprar en la tienda](Docs/capturas/tienda_compras.png)
-
-### Resultados
-Se abre al terminar la ronda 4. Gana quien sume más puntos en total. La tabla dice quién ganó cada ronda con su nombre (no solo con el color) y la partida da +60 de oro para la Tienda.
-
 ![Resultados](Docs/capturas/resultados.png)
 
-### Configuración
-Todo se guarda en el teléfono (`Ajustes`, con PlayerPrefs). Los nombres de los jugadores (hasta 8 letras) salen en el HUD, en "Pasa el dispositivo" y en Resultados. La velocidad x2 acelera las animaciones del combate. "Borrar progreso" pide un segundo toque y solo borra el oro y los cosméticos.
+## Monetización
 
-![Configuración](Docs/capturas/config.png)
-![Cómo jugar](Docs/capturas/config_ayuda.png)
+La monetización actual tiene dos componentes: anuncios con Unity Ads y una
+compra no consumible para quitarlos.
 
-### Créditos
-![Créditos](Docs/capturas/creditos.png)
+### Unity Ads
 
-## Notas para el equipo
-- Los valores de cartas, enemigos, aumentos y precios siguen siendo **orientativos**: alcanzan para demostrar el prototipo, pero no están balanceados a fondo.
-- El oro se guarda en el teléfono (`Inventario`). Resultados ya suma el de cada partida con `ResultadoPartida.CobrarOro()`.
-- La gestión de partida (turnos, rondas, fin de partida y revancha) vive en `Assets/Scripts/Partida/` (`GestorPartida`, `ControladorTurnos`, `ControladorFinPartida`, `InicializadorPartida`), ya integrada con el combate real en `Assets/Scripts/Combate/`.
-- El arte de terceros está en `Assets/Art/Terceros/`. Varios packs no permiten redistribuir los archivos sueltos, así que conviene mantener el repositorio privado para no arriesgarnos a un reclamo por copyright.
+La configuración Android actual de `MonetizacionManager` es:
+
+| Campo | Valor predeterminado |
+|---|---|
+| Game ID | `800497147` |
+| Banner Placement ID | `BP_Banner_Android` |
+| Rewarded Placement ID | `BP_Rewarded_Android` |
+
+Los nombres de los placements deben coincidir exactamente con los creados en
+Unity Ads Dashboard para ese Game ID. El Game ID de iOS está vacío: antes de
+habilitar anuncios en iOS hay que configurarlo junto con sus placements.
+
+`modoPrueba` está activado en los valores predeterminados del manager. La
+recompensa del anuncio de Resultados solo se concede al completarse el vídeo;
+si el jugador ya compró quitar anuncios, la duplicación de oro se concede sin
+mostrar vídeo. Una configuración de placement inválida se registra en la
+consola y no se reintenta como si fuera un fallo temporal.
+
+### Compra para quitar anuncios
+
+- SKU: `riftdeck_remove_ads`, tipo **Non-Consumable**.
+- La compra se procesa mediante Unity IAP 5 y la tienda predeterminada de la
+  plataforma. El producto y su precio deben existir y estar configurados en la
+  tienda correspondiente.
+- Una compra activa `SinAnuncios`, oculta el banner y se guarda localmente.
+  La restauración de compras está disponible en Android e iOS.
+- En producción, el botón de Tienda muestra **RESTAURAR**. En el Editor muestra
+  **Restablecer Anuncios**, abre una confirmación y limpia el estado local al
+  confirmar.
+
+`iniciarConAnunciosEnPruebas` está activado por defecto en el Editor y en
+Development Builds: fuerza el inicio con anuncios y evita que una compra previa
+o su recibo se reaplique automáticamente durante las pruebas. Las compras
+iniciadas en esa sesión sí pueden activar el modo sin anuncios. El reset también
+se puede ejecutar desde el menú contextual del componente `Tienda`:
+**Pruebas > Resetear compra eliminar anuncios**.
+
+`AreaSegura` reserva 55 px en la parte inferior en todas las escenas con UI. La
+reserva no cambia al comprar o resetear anuncios, para que el contenido no salte
+de posición.
+
+## Entrada y guardado
+
+- El proyecto usa el **Input System**; `ProjectSettings` tiene activo el nuevo
+  sistema de entrada.
+- `UIInputModuleBootstrap` asegura un único `EventSystem` con
+  `InputSystemUIInputModule` durante la ejecución, incluso cuando una UI de
+  terceros crea otro sistema.
+- El oro, los cosméticos, los nombres, las opciones y el estado local de compra
+  se guardan en `PlayerPrefs`; no se requiere una cuenta para jugar.
+- **Borrar progreso** conserva los ajustes y los nombres, y borra el oro y los
+  cosméticos locales. No debe confundirse con restaurar compras de la tienda.
+
+## Estructura del proyecto
+
+```text
+Assets/
+  Datos/                 Cartas, enemigos, estados, aumentos y cosméticos
+  Scenes/                Las nueve escenas incluidas en Build Settings
+  Scripts/
+    Combate/             Datos y motor de combate, mazo y controlador
+    Monetization/        Unity Ads e integración de Unity IAP
+    Partida/             Estado, turnos y final de partida
+    UI/                  Pantallas, cartas visuales, tienda y entrada
+  Art/Terceros/          Recursos gráficos de terceros
+Packages/
+  manifest.json          Dependencias del proyecto
+ProjectSettings/
+  EditorBuildSettings.asset
+  ProjectSettings.asset
+Docs/capturas/           Capturas de las pantallas y mecánicas
+```
+
+## Pruebas recomendadas
+
+1. Desde `Menu`, iniciar Duelo y completar turnos de ambos jugadores. Confirmar
+   que la mano queda bloqueada mientras está visible **Pasa el dispositivo**.
+2. Seleccionar cartas cuyo tipo tenga resistencia o debilidad y comprobar el
+   puntaje, el maná restante y el HUD.
+3. Terminar una partida y verificar el oro en Resultados. Probar **DUPLICAR ORO**
+   en una plataforma que tenga disponible el placement recompensado.
+4. En Editor, abrir Tienda, pulsar **Restablecer Anuncios** y probar ambos
+   botones del modal. Cancelar no debe cambiar el estado; confirmar debe limpiar
+   la compra local y habilitar de nuevo los anuncios.
+5. En una build Android de prueba, verificar los IDs de Unity Ads y el producto
+   IAP en los entornos de prueba de las tiendas. El Editor no sustituye las
+   pruebas de compra/restauración en dispositivos.
+6. Probar una cantidad alta de oro y comprobar que el número se autoajusta sin
+   tocar el icono ni el borde del indicador.
+
+## Recursos y licencias
+
+Parte del arte procede de paquetes de terceros. Revisa las licencias y
+atribuciones correspondientes antes de redistribuir el proyecto o sus recursos
+por separado.
