@@ -60,22 +60,44 @@ namespace RiftDeck.UI
         }
     }
 
+    public enum TipoModo { Rapida, Escala }
+
     /// <summary>
-    /// Lo que se elige antes del combate (pantallas Modo y Preparación): cuántas rondas,
-    /// la semilla compartida y el primer enemigo que se mostró de adelanto.
+    /// Lo que se elige antes del combate (pantallas Modo y Lobby): el modo (Partida rápida o
+    /// Escala) y la semilla compartida. Los enemigos de cada piso salen de SecuenciaEnemigos con
+    /// el flujo "enemigos" de la semilla, así que el Lobby y el Combate eligen el mismo.
     /// </summary>
     public static class ModoPartida
     {
-        public const int RondasDuelo = 4;
-        public const int RondasRapida = 1;
+        /// <summary>Pisos de cada modo: Rápida 1, Escala 4 (Normal → Medio → Élite → Jefe).</summary>
+        public const int PisosEscala = 4;
+        public const int PisosRapida = 1;
+        // nombres viejos, para la pantalla Modo
+        public const int RondasDuelo = PisosEscala;
+        public const int RondasRapida = PisosRapida;
 
-        public static int Rondas { get; set; } = RondasDuelo;
-        public static bool Rapida => Rondas == RondasRapida;
+        public static TipoModo Tipo { get; set; } = TipoModo.Escala;
+        /// <summary>Pisos de la partida (= rondas del GestorPartida).</summary>
+        public static int Rondas
+        {
+            get => Tipo == TipoModo.Rapida ? PisosRapida : PisosEscala;
+            set => Tipo = value <= PisosRapida ? TipoModo.Rapida : TipoModo.Escala;
+        }
+        public static bool Rapida => Tipo == TipoModo.Rapida;
         /// <summary>0 = sin semilla (al azar).</summary>
         public static int Semilla { get; set; }
-        /// <summary>El enemigo que se vio en la preparación; el combate lo usa una vez y lo borra.</summary>
-        public static DatosEnemigo PrimerEnemigo { get; set; }
 
         public static string Codigo(int semilla) => $"#{(semilla >> 12) & 0xFFF:X3}-{semilla & 0xFFF:X3}";
+
+        /// <summary>Flujo separado de la semilla maestra (§3.1): "enemigos", "ofertas", "mazo", "azar1"…</summary>
+        public static int Flujo(string nombre)
+        {
+            unchecked
+            {
+                int h = Semilla == 0 ? 17 : Semilla;
+                foreach (char c in nombre) h = h * 31 + c;
+                return h;
+            }
+        }
     }
 }

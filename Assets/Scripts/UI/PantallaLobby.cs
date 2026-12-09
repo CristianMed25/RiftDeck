@@ -19,7 +19,10 @@ namespace RiftDeck.UI
         [SerializeField] TMP_Text nombreJ2;
         [SerializeField] GameObject[] listos;
         [SerializeField] TMP_Text semilla;
+        [Tooltip("Obsoleto: el primer enemigo sale de la secuencia del modo")]
         [SerializeField] DatosEnemigo[] primeros;
+        [SerializeField] SecuenciaEnemigos secuenciaRapida;
+        [SerializeField] SecuenciaEnemigos secuenciaEscala;
         [SerializeField] TiposDano tipos;
         [SerializeField] UnityEngine.UI.Image enemigo;
         [SerializeField] TMP_Text nombreEnemigo;
@@ -40,15 +43,16 @@ namespace RiftDeck.UI
 
         void Start()
         {
-            modo.text = ModoPartida.Rapida ? "PARTIDA RÁPIDA · 1 RONDA" : $"DUELO LOCAL · {ModoPartida.RondasDuelo} RONDAS";
+            modo.text = ModoPartida.Rapida ? "PARTIDA RÁPIDA · 1 ENEMIGO" : $"ESCALA · {ModoPartida.PisosEscala} PISOS";
             nombreJ1.text = Ajustes.NombreCorto(1).ToUpperInvariant();
             nombreJ2.text = Ajustes.NombreCorto(2).ToUpperInvariant();
 
             ModoPartida.Semilla = Random.Range(1, 0xFFFFFF);
             semilla.text = ModoPartida.Codigo(ModoPartida.Semilla);
             var rng = new System.Random(ModoPartida.Semilla);
-            var primero = primeros[rng.Next(primeros.Length)];
-            ModoPartida.PrimerEnemigo = primero;
+            // el mismo que sale en el piso 1 del combate (no fija el de toda la partida)
+            var secuencia = ModoPartida.Rapida ? secuenciaRapida : secuenciaEscala;
+            var primero = secuencia != null ? secuencia.Enemigo(0) : primeros[rng.Next(primeros.Length)];
             MostrarEnemigo(primero);
             consejo.text = Consejos[rng.Next(Consejos.Length)];
 
@@ -65,13 +69,18 @@ namespace RiftDeck.UI
             nombreEnemigo.text = e.nombre;
 
             int k = 0;
-            foreach (var r in e.resistencias)
+            // primero la mayor debilidad, después la mayor resistencia
+            var lista = new System.Collections.Generic.List<DatosEnemigo.Resistencia>(e.resistencias);
+            lista.RemoveAll(r => r.porcentaje == 0);
+            lista.Sort((a, b) => a.porcentaje.CompareTo(b.porcentaje));
+            if (lista.Count > 2) lista = new System.Collections.Generic.List<DatosEnemigo.Resistencia> { lista[0], lista[lista.Count - 1] };
+            foreach (var r in lista)
             {
-                if (k >= iconos.Length || r.multiplicador == 1f) continue;
+                if (k >= iconos.Length) continue;
                 var t = tipos.Buscar(r.tipo);
                 iconos[k].sprite = t != null ? t.icono : null;
-                etiquetas[k].text = r.multiplicador > 1f ? "DÉBIL" : "RES";
-                etiquetas[k].color = r.multiplicador > 1f ? PaletaUI.Menta : PaletaUI.Rosa;
+                etiquetas[k].text = r.porcentaje < 0 ? "DÉBIL" : r.porcentaje >= 100 ? "INMUNE" : "RES";
+                etiquetas[k].color = r.porcentaje < 0 ? PaletaUI.Menta : PaletaUI.Rosa;
                 k++;
             }
             for (int i = k; i < iconos.Length; i++) iconos[i].transform.parent.gameObject.SetActive(false);

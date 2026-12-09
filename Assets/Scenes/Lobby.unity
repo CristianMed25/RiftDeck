@@ -4560,6 +4560,8 @@ MonoBehaviour:
   primeros:
   - {fileID: 11400000, guid: c5859a257e590bc4cadbba51dfed1dca, type: 2}
   - {fileID: 11400000, guid: d4210bcce55f0d94a95200f726a26306, type: 2}
+  secuenciaRapida: {fileID: 11400000, guid: 112fa6e97b1e49b49be326cb97de06da, type: 2}
+  secuenciaEscala: {fileID: 11400000, guid: dee2b1ac426400a469bf7d450015ed4d, type: 2}
   tipos: {fileID: 11400000, guid: 04c1dfec181400c40a2e5d12a3b8f08c, type: 2}
   enemigo: {fileID: 1891493654}
   nombreEnemigo: {fileID: 783013508}

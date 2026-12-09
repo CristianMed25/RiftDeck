@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54b1d2dc23e69f24db0c377ed8e93738, type: 3}
+  m_Name: SecuenciaEscala
+  m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.SecuenciaEnemigos
+  modo: 1
+  pisos:
+  - nombre: Normal
+    opciones:
+    - {fileID: 11400000, guid: c5859a257e590bc4cadbba51dfed1dca, type: 2}
+    - {fileID: 11400000, guid: d4210bcce55f0d94a95200f726a26306, type: 2}
+  - nombre: Medio
+    opciones:
+    - {fileID: 11400000, guid: abe0cb7b6aedf384a870f1ebde4492e9, type: 2}
+    - {fileID: 11400000, guid: 6e5aeaa5702478244a70fd1773d990d6, type: 2}
+  - nombre: "\xC9lite"
+    opciones:
+    - {fileID: 11400000, guid: 0474932405a4e624da66ba1b57e136a5, type: 2}
+  - nombre: Jefe
+    opciones:
+    - {fileID: 11400000, guid: b510c3f945afe7c47833e6114803978f, type: 2}

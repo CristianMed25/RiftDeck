@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace RiftDeck.UI
 {
     /// <summary>
-    /// Escena Modo (pantalla 4 del mockup, local): Duelo de 4 rondas o Partida rápida de 1.
+    /// Escena Modo (pantalla 4 del mockup, local): Escala de 4 pisos o Partida rápida de 1 enemigo.
     /// La elegida lleva marco Oro y la etiqueta ELEGIDO; el botón va a la preparación.
     /// </summary>
     public class PantallaModo : MonoBehaviour
@@ -43,7 +43,7 @@ namespace RiftDeck.UI
                 o.marco.SetActive(si);
                 o.elegido.SetActive(si);
             }
-            textoContinuar.text = ModoPartida.Rapida ? "Jugar ya" : "Preparar duelo";
+            textoContinuar.text = ModoPartida.Rapida ? "Jugar ya" : "Subir la escala";
         }
     }
 }
