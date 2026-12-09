@@ -103,19 +103,16 @@ namespace RiftDeck.UI
 
             if (!TryGetComponent<Graphic>(out var graficoRaiz))
             {
-                var hitbox = gameObject.AddComponent<UnityEngine.UI.Image>();
-                hitbox.color = new Color(1f, 1f, 1f, 0f);
-                graficoRaiz = hitbox;
+                var caja = gameObject.AddComponent<UnityEngine.UI.Image>();
+                caja.color = new Color(1f, 1f, 1f, 0f);
+                graficoRaiz = caja;
             }
 
             graficoRaiz.raycastTarget = true;
+            hitbox = graficoRaiz;
         }
 
-        void Start()
-        {
-            if (Mano == null)
-                Debug.LogWarning("CardView: inició sin ManoCartas; la instancia no podrá seleccionar cartas.", this);
-        }
+        Graphic hitbox;
 
         public void Bind(DatosCarta datos, TiposDano tipos, Sprite arteCompleto = null, Sprite marcoEspecial = null,
             Material materialMarco = null, bool conCosto = false, bool conDano = false)
@@ -126,8 +123,6 @@ namespace RiftDeck.UI
             cartaGenerada = true;
             Sprite ilustracion = arteCompleto != null ? arteCompleto : datos.spriteIlustracion;
             MostrarArte(ilustracion, conCosto, conDano);
-            if (ilustracion == null)
-                Debug.LogWarning($"CardView: la carta '{datos.nombre}' no tiene ilustración asignada.", this);
             MostrarMarco(arteCompleto != null ? marcoEspecial : null, materialMarco);
             estados.Clear();
             costo.text = datos.costo.ToString();
@@ -155,6 +150,12 @@ namespace RiftDeck.UI
                 tipos, carta.spriteIlustracion, null, null, true, false);
             LiberarCartaGenerada();
             Carta = carta;
+            // sabotajes y respuestas no hacen daño: sin número arriba
+            if (!carta.EsAtaque)
+            {
+                dano.text = "";
+                franja.color = carta.categoria == CategoriaCarta.Sabotaje ? PaletaUI.Rosa : PaletaUI.Menta;
+            }
         }
 
         void OnDestroy() => LiberarCartaGenerada();
@@ -182,7 +183,7 @@ namespace RiftDeck.UI
         {
             return System.Enum.TryParse(tipo, true, out TipoDano resultado)
                 ? resultado
-                : TipoDano.Elemental;
+                : TipoDano.Fuego;
         }
 
         void MostrarArte(Sprite sprite, bool conCosto, bool conDano)
@@ -417,7 +418,36 @@ namespace RiftDeck.UI
             visual.anchoredPosition = new Vector2(Mathf.Round(desplazamiento.x), Mathf.Round(desplazamiento.y));
             visual.localScale = new Vector3(escala * vuelta, escala, 1f);
 
+            // el área de toque sigue a la carta cuando sube (raycastPadding negativo la agranda hacia arriba)
+            if (hitbox != null)
+            {
+                float arriba = arrastrando ? 0f : Mathf.Max(0f, desplazamiento.y);
+                var pad = new Vector4(0, 0, 0, -arriba);
+                if (hitbox.raycastPadding != pad) hitbox.raycastPadding = pad;
+            }
+
             if (!arrastrando && !inspeccionada && !presentando && desplazamiento == Vector2.zero && escala == 1f && capa.overrideSorting) Capa(0);
+        }
+
+        /// <summary>Descarte animado: la carta vuela hacia el mazo, se achica y se apaga; después se destruye.</summary>
+        public IEnumerator Descartar(Vector3 hacia, float retraso)
+        {
+            if (retraso > 0) yield return new WaitForSeconds(retraso);
+            arrastrando = presentando = inspeccionada = false;
+            Capa(OrdenArrastre);
+            var desde = desplazamiento;
+            var destino = (Vector2)Raiz.InverseTransformPoint(hacia);
+            float alfa0 = grupo != null ? grupo.alpha : 1f;
+            const float dur = 0.28f;
+            for (float t = 0; t < dur; t += Time.deltaTime)
+            {
+                float k = t / dur;
+                desplazamiento = desplazamientoObjetivo = Vector2.Lerp(desde, destino, k * k);
+                escala = escalaObjetivo = Mathf.Lerp(1f, 0.5f, k);
+                if (grupo != null) grupo.alpha = Mathf.Lerp(alfa0, 0f, k);
+                yield return null;
+            }
+            Destroy(gameObject);
         }
 
         void Capa(int orden)
