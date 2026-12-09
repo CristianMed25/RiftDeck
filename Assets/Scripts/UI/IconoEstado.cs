@@ -24,8 +24,9 @@ namespace RiftDeck.UI
         {
             Estado = estado;
             icono.sprite = estado.datos.icono;
-            turnos.gameObject.SetActive(estado.turnos > 0);
-            turnos.text = estado.turnos.ToString();
+            // con cargas se ve cuántas (x2); si no, los turnos que quedan
+            turnos.gameObject.SetActive(estado.turnos > 0 || estado.cargas > 1);
+            turnos.text = estado.cargas > 1 ? "x" + estado.cargas : estado.turnos.ToString();
             turnos.color = estado.datos.esBuff ? PaletaUI.Menta : PaletaUI.Rosa;
         }
 

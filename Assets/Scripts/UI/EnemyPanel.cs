@@ -81,7 +81,8 @@ namespace RiftDeck.UI
             {
                 NivelEnemigo.Normal => ("Normal", PaletaUI.Menta),
                 NivelEnemigo.Medio => ("Medio", PaletaUI.Oro),
-                _ => ("Élite", PaletaUI.Rosa),
+                NivelEnemigo.Elite => ("Élite", PaletaUI.Rosa),
+                _ => ("JEFE", PaletaUI.Rojo),
             };
 
             animacion.Cargar(datos.clips);
@@ -99,22 +100,42 @@ namespace RiftDeck.UI
                     var celda = rejillaResistencias.GetChild(i);
                     bool hay = i < tipos.tipos.Count;
                     celda.gameObject.SetActive(hay);
-                    if (hay) Celda(celda, tipos.tipos[i], datos.Multiplicador(tipos.tipos[i].id));
+                    if (hay) Celda(celda, tipos.tipos[i], datos.Porcentaje(tipos.tipos[i].id), datos.Absorbe(tipos.tipos[i].id));
                 }
             }
             MostrarEscudo(false);
         }
 
-        static void Celda(Transform celda, TiposDano.Tipo tipo, float m)
+        /// <summary>
+        /// Etiquetas de FFBE (§4.8): DÉBIL (&lt; 0), NORMAL (0), RESISTE (&gt; 0), INMUNE (≥ 100 %) y
+        /// ABSORBE (cruz verde). Siempre ícono + color + texto (daltonismo).
+        /// </summary>
+        static void Celda(Transform celda, TiposDano.Tipo tipo, float pct, bool absorbe)
         {
-            var color = m > 1f ? PaletaUI.Menta : m < 1f ? PaletaUI.Rosa : PaletaUI.Suave;
             celda.Find("Icono").GetComponent<UnityEngine.UI.Image>().sprite = tipo.icono;
             var valor = celda.Find("Valor").GetComponent<TMP_Text>();
-            valor.text = "x" + m.ToString("0.##", CultureInfo.InvariantCulture);
-            valor.color = m == 1f ? Color.white : color;
             var texto = celda.Find("Texto").GetComponent<TMP_Text>();
-            texto.text = m > 1f ? "Débil" : m < 1f ? "Resiste" : "Normal";
-            texto.color = color;
+            Color color;
+            if (absorbe) { valor.text = "+"; texto.text = "Absorbe"; color = PaletaUI.Menta; }
+            else if (pct >= 100f) { valor.text = "x0"; texto.text = "Inmune"; color = PaletaUI.Rosa; }
+            else
+            {
+                float m = 1f - Mathf.Max(-150f, pct) / 100f;
+                valor.text = "x" + m.ToString("0.##", CultureInfo.InvariantCulture);
+                texto.text = pct < 0 ? "Débil" : pct > 0 ? "Resiste" : "Normal";
+                color = pct < 0 ? PaletaUI.Menta : pct > 0 ? PaletaUI.Rosa : PaletaUI.Suave;
+            }
+            valor.color = !absorbe && pct == 0 ? Color.white : absorbe ? PaletaUI.Rojo : color;
+            texto.color = absorbe ? PaletaUI.Rojo : color;
+        }
+
+        /// <summary>Niebla (sabotaje): oculta las resistencias de este turno.</summary>
+        public void OcultarResistencias(bool ocultas)
+        {
+            if (botonResistencias != null) botonResistencias.interactable = !ocultas;
+            if (ocultas && panelResistencias != null) panelResistencias.SetActive(false);
+            var t = botonResistencias != null ? botonResistencias.GetComponentInChildren<TMP_Text>() : null;
+            if (t != null) t.text = ocultas ? "~" : "?";
         }
 
         public void MostrarVida(int actual, int maxima)
@@ -363,6 +384,23 @@ namespace RiftDeck.UI
             fondo = areaSegura != null ? (RectTransform)areaSegura.transform : (RectTransform)transform;
             return fondo.parent != null ? fondo.parent : fondo;
         }
+
+        /// <summary>Un texto que sale flotando del enemigo ("¡ABSORBE!", "¡FALLA!").</summary>
+        public void Texto(string texto, Color color)
+        {
+            if (numeroFlotante != null) StartCoroutine(Flotar(texto, color, 0, NumeroCentro(), DireccionAlAzar()));
+        }
+
+        /// <summary>Deja el sprite visible y en su lugar (al cambiar de jugador, después de Morir).</summary>
+        public void Reaparecer()
+        {
+            sprite.color = Color.white;
+            sprite.rectTransform.anchoredPosition = posicionSprite;
+            animacion.Reproducir("idle");
+        }
+
+        /// <summary>Lo deja apagado (el bicho de este jugador ya murió).</summary>
+        public void Apagar() => sprite.color = new Color(1, 1, 1, 0.25f);
 
         /// <summary>Turno del enemigo: reproduce la animación de la acción.</summary>
         public void Actuar(string accion) => animacion.Reproducir(accion);

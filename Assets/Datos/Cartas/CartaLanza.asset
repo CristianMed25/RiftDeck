@@ -6,12 +6,21 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d7f0f9f8d7a4d5ba1a5d7b6c8e9f003, type: 3}
   m_Name: CartaLanza
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.Combate.CartaSO
-  m_Script: {fileID: 11500000, guid: 6d7f0f9f8d7a4d5ba1a5d7b6c8e9f003, type: 3}
-  id: lanza-relampago
-  nombreCarta: Lanza relámpago
+  id: CartaLanza
+  nombreCarta: Lanza
   costo: 3
   valorBase: 15
   tipoDano: 1
-  spriteIlustracion: {fileID: 21300000, guid: 4c3506ea9eb14b843a05468054b8e109, type: 3}
+  elementosExtra: 
+  velocidad: 0
+  categoria: 0
+  sabotaje: 0
+  respuesta: 0
+  descripcion: 
+  spriteIlustracion: {fileID: 0}

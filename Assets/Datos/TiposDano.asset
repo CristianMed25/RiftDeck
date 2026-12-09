@@ -17,15 +17,62 @@ MonoBehaviour:
     nombre: Cortante
     color: {r: 0.29803923, g: 0.5254902, b: 0.9490196, a: 1}
     icono: {fileID: 21300000, guid: 5b0d6e6a25bea4148acb9bd0ddea6750, type: 3}
+    opuesto: 
+    fisico: 1
+    estado: Sangrado
   - id: perforante
     nombre: Perforante
     color: {r: 0.30980393, g: 0.8901961, b: 0.75686276, a: 1}
     icono: {fileID: 21300000, guid: 4d685cc148df8354fbb7392d607302c5, type: 3}
+    opuesto: 
+    fisico: 1
+    estado: Debilitado
   - id: impacto
     nombre: Impacto
     color: {r: 1, g: 0.78431374, b: 0.23921569, a: 1}
     icono: {fileID: 21300000, guid: 703d3ce3b11d66b4b945e545276c98e2, type: 3}
-  - id: elemental
-    nombre: Elemental
-    color: {r: 0.9098039, g: 0.25490198, b: 0.24313726, a: 1}
+    opuesto: 
+    fisico: 1
+    estado: Aturdido
+  - id: fuego
+    nombre: Fuego
+    color: {r: 0.9607843, g: 0.5372549, b: 0.18039216, a: 1}
     icono: {fileID: 21300000, guid: 008c3baa25a782c4c81e9a32aa191c86, type: 3}
+    opuesto: hielo
+    fisico: 0
+    estado: Quemadura (40 %)
+  - id: hielo
+    nombre: Hielo
+    color: {r: 0.49803922, g: 0.8392157, b: 1, a: 1}
+    icono: {fileID: 21300000, guid: f6bac72d6660dae4595e175ebc919c51, type: 3}
+    opuesto: fuego
+    fisico: 0
+    estado: 'Congelado: recibe +25 % (40 %)'
+  - id: rayo
+    nombre: Rayo
+    color: {r: 0.6901961, g: 0.36078432, b: 1, a: 1}
+    icono: {fileID: 21300000, guid: aa07ac486217213408d428a471ad0c4f, type: 3}
+    opuesto: agua
+    fisico: 0
+    estado: "\u2014"
+  - id: toxina
+    nombre: Toxina
+    color: {r: 0.48235294, g: 0.8509804, b: 0.2901961, a: 1}
+    icono: {fileID: 21300000, guid: 86d0f2c02c158a14ea49bd746c3e97b7, type: 3}
+    opuesto: 
+    fisico: 0
+    estado: Veneno (40 %)
+  - id: luz
+    nombre: Luz
+    color: {r: 1, g: 0.94509804, b: 0.65882355, a: 1}
+    icono: {fileID: 21300000, guid: 75e549cba23d82d4293ba8f7c1e817de, type: 3}
+    opuesto: oscuridad
+    fisico: 0
+    estado: Ceguera (40 %)
+  - id: oscuridad
+    nombre: Oscuridad
+    color: {r: 0.54509807, g: 0.42352942, b: 1, a: 1}
+    icono: {fileID: 21300000, guid: 0288f6f887b69164984334a1c4042ff6, type: 3}
+    opuesto: luz
+    fisico: 0
+    estado: "Maldici\xF3n (40 %)"

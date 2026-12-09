@@ -14,16 +14,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosEnemigo
   nombre: "G\xF3lem de magma"
   nivel: 1
-  vida: 900
+  vida: 180
   escala: 2
+  ataque: 3
+  limiteTurnos: 8
+  espiritu: 0
+  absorbe: []
   habilidad: 
+  levantarse: 0
+  curaAlLevantarse: 0.5
+  estadoAlLevantarse: {fileID: 0}
+  estadoCartas: {fileID: 0}
+  umbralEstadoCartas: 0.5
   resistencias:
+  - tipo: fuego
+    multiplicador: 1
+    porcentaje: 100
   - tipo: cortante
-    multiplicador: 0.5
-  - tipo: elemental
-    multiplicador: 0.5
+    multiplicador: 1
+    porcentaje: 50
+  - tipo: hielo
+    multiplicador: 1
+    porcentaje: -50
   - tipo: perforante
-    multiplicador: 2
+    multiplicador: 1
+    porcentaje: -50
   clips:
   - nombre: idle
     cuadros:

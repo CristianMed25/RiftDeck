@@ -14,14 +14,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosEnemigo
   nombre: Diablillo
   nivel: 0
-  vida: 450
+  vida: 70
   escala: 2
+  ataque: 2
+  limiteTurnos: 8
+  espiritu: 0
+  absorbe: []
   habilidad: 
+  levantarse: 0
+  curaAlLevantarse: 0.5
+  estadoAlLevantarse: {fileID: 0}
+  estadoCartas: {fileID: 0}
+  umbralEstadoCartas: 0.5
   resistencias:
   - tipo: impacto
-    multiplicador: 2
-  - tipo: elemental
-    multiplicador: 0.5
+    multiplicador: 1
+    porcentaje: -50
+  - tipo: luz
+    multiplicador: 1
+    porcentaje: -25
+  - tipo: fuego
+    multiplicador: 1
+    porcentaje: 50
+  - tipo: oscuridad
+    multiplicador: 1
+    porcentaje: 25
   clips:
   - nombre: idle
     cuadros:

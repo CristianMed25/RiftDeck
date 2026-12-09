@@ -14,16 +14,37 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosEnemigo
   nombre: "G\xF3lem de hielo"
   nivel: 1
-  vida: 900
+  vida: 160
   escala: 2
+  ataque: 3
+  limiteTurnos: 8
+  espiritu: 0
+  absorbe: []
   habilidad: 
+  levantarse: 0
+  curaAlLevantarse: 0.5
+  estadoAlLevantarse: {fileID: 0}
+  estadoCartas: {fileID: 0}
+  umbralEstadoCartas: 0.5
   resistencias:
+  - tipo: hielo
+    multiplicador: 1
+    porcentaje: 100
   - tipo: cortante
-    multiplicador: 0.5
+    multiplicador: 1
+    porcentaje: 50
   - tipo: perforante
-    multiplicador: 0.5
-  - tipo: elemental
-    multiplicador: 2
+    multiplicador: 1
+    porcentaje: 25
+  - tipo: fuego
+    multiplicador: 1
+    porcentaje: -50
+  - tipo: impacto
+    multiplicador: 1
+    porcentaje: -25
+  - tipo: rayo
+    multiplicador: 1
+    porcentaje: -25
   clips:
   - nombre: idle
     cuadros:

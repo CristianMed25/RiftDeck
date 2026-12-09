@@ -13,9 +13,14 @@ MonoBehaviour:
   m_Name: Caballero
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosEnemigo
   nombre: Caballero
-  nivel: 2
-  vida: 1500
+  nivel: 3
+  vida: 220
   escala: 2
+  ataque: 3
+  limiteTurnos: 12
+  espiritu: 0
+  absorbe:
+  - luz
   habilidad: bloqueo
   levantarse: 1
   curaAlLevantarse: 1
@@ -24,9 +29,20 @@ MonoBehaviour:
   umbralEstadoCartas: 0.5
   resistencias:
   - tipo: cortante
-    multiplicador: 0.5
+    multiplicador: 1
+    porcentaje: 50
+  - tipo: hielo
+    multiplicador: 1
+    porcentaje: 25
+  - tipo: rayo
+    multiplicador: 1
+    porcentaje: -25
   - tipo: impacto
-    multiplicador: 2
+    multiplicador: 1
+    porcentaje: -50
+  - tipo: oscuridad
+    multiplicador: 1
+    porcentaje: -50
   clips:
   - nombre: idle
     cuadros:

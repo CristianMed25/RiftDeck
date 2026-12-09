@@ -50,7 +50,7 @@ namespace RiftDeck.UI
         /// <summary>Picas, corazones, diamantes y tréboles: cada palo es un tipo de daño.</summary>
         public static readonly string[] Palos = { "spades", "hearts", "diamonds", "clubs" };
         public static readonly string[] NombresPalo = { "picas", "corazones", "diamantes", "tréboles" };
-        public static readonly string[] TipoDePalo = { "cortante", "elemental", "perforante", "impacto" };
+        public static readonly string[] TipoDePalo = { "cortante", "fuego", "perforante", "impacto" };
 
         [Header("Hechizos prohibidos: el marco es un mapa de normales para el prismático con relieve")]
         public Sprite marcoHechizo;
