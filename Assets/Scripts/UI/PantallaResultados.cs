@@ -74,6 +74,7 @@ namespace RiftDeck.UI
         [SerializeField] FilaRonda[] filas;
         [SerializeField] GameObject[] chispas;
         bool recompensaDuplicada;
+        EstadoAnuncioRecompensado? estadoAnuncioRecompensado;
         MonetizacionManager monetizacion;
 
         [System.Serializable]
@@ -129,8 +130,12 @@ namespace RiftDeck.UI
             if (botonDuplicarOro != null)
                 botonDuplicarOro.onClick.RemoveListener(DuplicarOro);
             if (monetizacion != null)
+            {
                 monetizacion.AlCambiarEstadoAnuncios -= ActualizarBotonDuplicarOro;
+                monetizacion.AlCambiarEstadoAnuncioRecompensado -= AlCambiarEstadoAnuncioRecompensado;
+            }
             monetizacion = null;
+            estadoAnuncioRecompensado = null;
         }
 
         void ConectarMonetizacion()
@@ -138,10 +143,22 @@ namespace RiftDeck.UI
             var actual = MonetizacionManager.Instancia;
             if (actual == monetizacion) return;
             if (monetizacion != null)
+            {
                 monetizacion.AlCambiarEstadoAnuncios -= ActualizarBotonDuplicarOro;
+                monetizacion.AlCambiarEstadoAnuncioRecompensado -= AlCambiarEstadoAnuncioRecompensado;
+            }
             monetizacion = actual;
             if (monetizacion != null)
+            {
                 monetizacion.AlCambiarEstadoAnuncios += ActualizarBotonDuplicarOro;
+                monetizacion.AlCambiarEstadoAnuncioRecompensado += AlCambiarEstadoAnuncioRecompensado;
+            }
+        }
+
+        void AlCambiarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado estado)
+        {
+            estadoAnuncioRecompensado = estado;
+            ActualizarBotonDuplicarOro();
         }
 
         void DuplicarOro()
@@ -160,6 +177,7 @@ namespace RiftDeck.UI
                     return;
 
                 recompensaDuplicada = true;
+                estadoAnuncioRecompensado = null;
                 oro.text = $"+{ResultadoPartida.OroPorPartida * 2} ORO (¡x2!)";
                 ActualizarBotonDuplicarOro();
             });
@@ -171,11 +189,22 @@ namespace RiftDeck.UI
 
             bool hayPartida = ResultadoPartida.HayPartida;
             bool sinAnuncios = monetizacion != null && monetizacion.SinAnuncios;
-            botonDuplicarOro.interactable = hayPartida && !recompensaDuplicada && monetizacion != null;
+            if (sinAnuncios && estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Reintentar)
+                estadoAnuncioRecompensado = null;
+            bool anuncioEnCurso = estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Cargando
+                || estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Mostrando;
+            botonDuplicarOro.interactable = hayPartida && !recompensaDuplicada
+                && monetizacion != null && !anuncioEnCurso;
             if (textoBotonDuplicar == null) return;
 
             if (recompensaDuplicada)
                 textoBotonDuplicar.text = "ORO DUPLICADO";
+            else if (estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Cargando)
+                textoBotonDuplicar.text = "CARGANDO ANUNCIO...";
+            else if (estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Mostrando)
+                textoBotonDuplicar.text = "VIENDO ANUNCIO...";
+            else if (estadoAnuncioRecompensado == EstadoAnuncioRecompensado.Reintentar)
+                textoBotonDuplicar.text = "REINTENTAR ANUNCIO";
             else if (sinAnuncios)
                 textoBotonDuplicar.text = "DUPLICAR (GRATIS)";
             else

@@ -40,10 +40,12 @@ namespace RiftDeck.Partida
         public IEnumerator CambiarTurno(
             string texto,
             Action alCambiar = null,
-            Action despuesDeListo = null)
+            Action despuesDeListo = null,
+            Action alIniciar = null)
         {
             if (!PuedeCambiarTurno()) yield break;
             cambiandoTurno = true;
+            alIniciar?.Invoke();
 
             int recibe = partida.JugadorContrario(partida.JugadorActivo);
             string ronda = $"RONDA {partida.RondaActual}/{partida.RondasTotales}";

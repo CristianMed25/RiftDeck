@@ -32,7 +32,17 @@ namespace RiftDeck.UI
         public event Action<CardView> PidioDevolver;
         public Func<CardView, string> Descripcion { get; set; }
         public TiposDano Tipos { get; set; }
-        public bool Activa { get; set; } = true;
+        public bool Activa
+        {
+            get => activa;
+            set
+            {
+                if (activa == value) return;
+                activa = value;
+                if (!activa) Cancelar();
+                ActualizarInteraccion();
+            }
+        }
 
         CardView presionada, inspeccionada, arrastrada;
         Vector2 inicio;
@@ -40,10 +50,17 @@ namespace RiftDeck.UI
         Color colorMarco;
         Canvas canvas;
         UnityEngine.UI.HorizontalLayoutGroup layoutMano, layoutZona;
+        CanvasGroup grupoInteraccion;
         float espaciadoMano, espaciadoZona;
+        bool activa = true;
 
         void Awake()
         {
+            grupoInteraccion = GetComponent<CanvasGroup>();
+            if (grupoInteraccion == null)
+                grupoInteraccion = gameObject.AddComponent<CanvasGroup>();
+            ActualizarInteraccion();
+
             var canvasLocal = GetComponentInParent<Canvas>();
             if (canvasLocal == null)
             {
@@ -69,6 +86,13 @@ namespace RiftDeck.UI
             layoutZona = zona.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
             if (layoutMano != null) espaciadoMano = layoutMano.spacing;
             if (layoutZona != null) espaciadoZona = layoutZona.spacing;
+        }
+
+        void ActualizarInteraccion()
+        {
+            if (grupoInteraccion == null) return;
+            grupoInteraccion.interactable = activa;
+            grupoInteraccion.blocksRaycasts = activa;
         }
 
         static void Acomodar(RectTransform contenedor, UnityEngine.UI.HorizontalLayoutGroup layout, float espaciado)

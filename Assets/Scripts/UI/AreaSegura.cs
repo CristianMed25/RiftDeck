@@ -1,5 +1,4 @@
 using UnityEngine;
-using RiftDeck.Monetizacion;
 
 namespace RiftDeck.UI
 {
@@ -17,7 +16,6 @@ namespace RiftDeck.UI
         RectTransform rect;
         Rect ultimaArea;
         Vector2Int ultimaResolucion;
-        MonetizacionManager monetizacionSuscrita;
 
         void Awake()
         {
@@ -26,35 +24,14 @@ namespace RiftDeck.UI
 
         void OnEnable()
         {
-            ActualizarSuscripcionMonetizacion();
             Aplicar();
-        }
-
-        void OnDisable()
-        {
-            if (monetizacionSuscrita != null)
-                monetizacionSuscrita.AlCambiarEstadoAnuncios -= Aplicar;
-            monetizacionSuscrita = null;
         }
 
         void Update()
         {
-            ActualizarSuscripcionMonetizacion();
             if (Screen.safeArea != ultimaArea ||
                 Screen.width != ultimaResolucion.x || Screen.height != ultimaResolucion.y)
                 Aplicar();
-        }
-
-        void ActualizarSuscripcionMonetizacion()
-        {
-            var actual = MonetizacionManager.Instancia;
-            if (actual == monetizacionSuscrita) return;
-
-            if (monetizacionSuscrita != null)
-                monetizacionSuscrita.AlCambiarEstadoAnuncios -= Aplicar;
-            monetizacionSuscrita = actual;
-            if (monetizacionSuscrita != null)
-                monetizacionSuscrita.AlCambiarEstadoAnuncios += Aplicar;
         }
 
         void Aplicar()
@@ -71,13 +48,9 @@ namespace RiftDeck.UI
             max.y /= Screen.height;
             rect.anchorMin = min;
             rect.anchorMax = max;
-            float margenInferior = 0;
-            if (MonetizacionManager.Instancia != null && !MonetizacionManager.Instancia.SinAnuncios)
-            {
-                var canvas = GetComponentInParent<Canvas>();
-                float escala = canvas != null ? Mathf.Max(0.01f, canvas.rootCanvas.scaleFactor) : 1f;
-                margenInferior = alturaBanner / escala;
-            }
+            var canvas = GetComponentInParent<Canvas>();
+            float escala = canvas != null ? Mathf.Max(0.01f, canvas.rootCanvas.scaleFactor) : 1f;
+            float margenInferior = alturaBanner / escala;
             rect.offsetMin = new Vector2(0, margenInferior);
             rect.offsetMax = Vector2.zero;
         }

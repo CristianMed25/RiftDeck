@@ -248,7 +248,8 @@ namespace RiftDeck.Combate
                     ActualizarDespuesDeTurno(partida);
                     uiRefrescada?.Invoke();
                 },
-                RobarYPrepararTurno);
+                PrepararSiguienteTurno,
+                DesactivarInteraccionMano);
         }
 
         public void SaltarTurno()
@@ -269,7 +270,8 @@ namespace RiftDeck.Combate
                     ActualizarDespuesDeTurno(partida);
                     uiRefrescada?.Invoke();
                 },
-                RobarYPrepararTurno));
+                PrepararSiguienteTurno,
+                DesactivarInteraccionMano));
         }
 
         void MostrarAviso(string mensaje)
@@ -370,6 +372,21 @@ namespace RiftDeck.Combate
             manoCartas.DescartarMano();
             if (mazoInicializador != null)
                 mazoInicializador.RobarHasta(tamanoMano);
+        }
+
+        void DesactivarInteraccionMano()
+        {
+            if (manoCartas != null)
+                manoCartas.Activa = false;
+        }
+
+        void PrepararSiguienteTurno()
+        {
+            RobarYPrepararTurno();
+            if (manoCartas == null || controladorTurnos == null || controladorTurnos.Partida == null)
+                return;
+
+            manoCartas.Activa = !controladorTurnos.Partida.PartidaTerminada;
         }
 
         static EnemyPanel.Efecto ObtenerEfectoAtaque(TipoDano tipo)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -7,19 +8,33 @@ using UnityEngine.Purchasing;
 
 namespace RiftDeck.Monetizacion
 {
+    public enum EstadoAnuncioRecompensado
+    {
+        Cargando,
+        Mostrando,
+        Reintentar
+    }
+
     public class MonetizacionManager : MonoBehaviour,
         IUnityAdsInitializationListener, IUnityAdsLoadListener, IUnityAdsShowListener
     {
+        const int MaxReintentosCargaRewarded = 1;
+        const float EsperaReintentoRewarded = 2f;
+
         public static MonetizacionManager Instancia { get; private set; }
 
         [Header("Configuración Unity Ads")]
         [SerializeField] string androidGameId = "800497147";
         [SerializeField] string iosGameId = "";
         [SerializeField] bool modoPrueba = true;
+        [Header("Modo de pruebas")]
+        [Tooltip("Inicia con anuncios activos e ignora compras anteriores en Editor/Development Build. Las compras iniciadas durante la sesión sí se aplican.")]
+        [SerializeField] bool iniciarConAnunciosEnPruebas = true;
 
         [Header("IDs de Unidades de Anuncio")]
-        [SerializeField] string bannerId = "Banner_Android";
-        [SerializeField] string rewardedId = "Rewarded_Android";
+        [SerializeField] string bannerId = "BP_Banner_Android";
+        [Tooltip("Placement ID exacto configurado en Unity Ads Dashboard para el Game ID de la plataforma activa (Android: 800497147).")]
+        [SerializeField] string rewardedId = "BP_Rewarded_Android";
 
         [Header("Configuración IAP")]
         public const string ProductoSinAnuncios = "riftdeck_remove_ads";
@@ -35,12 +50,23 @@ namespace RiftDeck.Monetizacion
         private bool productoSinAnunciosDisponible;
         private Action alCompletarRecompensa;
         private bool rewardedCargado;
+        private bool rewardedCargando;
+        private bool rewardedMostrandose;
+        private bool adsInicializando;
+        private bool compraSolicitadaEnSesion;
+        private int intentosCargaRewarded;
+        private Coroutine reintentoCargaRewarded;
 #if UNITY_EDITOR
         private bool ignorarRestauracionCompraEnEditor;
-        private bool compraSolicitadaEnEditor;
 #endif
 
         public event Action AlCambiarEstadoAnuncios;
+        public event Action<EstadoAnuncioRecompensado> AlCambiarEstadoAnuncioRecompensado;
+
+        bool ForzarModoConAnunciosEnPruebas
+        {
+            get => (Application.isEditor || Debug.isDebugBuild) && iniciarConAnunciosEnPruebas;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void CrearInstanciaSiHaceFalta()
@@ -61,11 +87,11 @@ namespace RiftDeck.Monetizacion
             DontDestroyOnLoad(gameObject);
 #if UNITY_EDITOR
             ignorarRestauracionCompraEnEditor = UnityEditor.EditorPrefs.GetBool(PrefIgnorarReciboEnEditor, false);
-            compraSolicitadaEnEditor = false;
 #endif
 
             // Cargar estado guardado de compra única
-            SinAnuncios = PlayerPrefs.GetInt(PrefSinAnuncios, 0) == 1;
+            SinAnuncios = !ForzarModoConAnunciosEnPruebas &&
+                PlayerPrefs.GetInt(PrefSinAnuncios, 0) == 1;
 #if UNITY_EDITOR
             if (ignorarRestauracionCompraEnEditor)
                 SinAnuncios = false;
@@ -79,18 +105,34 @@ namespace RiftDeck.Monetizacion
         // 1. INICIALIZACIÓN DE ADS E IAP
         // ==========================================
 
-        private void InicializarAds()
+        private bool InicializarAds()
         {
             string gameId = (Application.platform == RuntimePlatform.IPhonePlayer) ? iosGameId : androidGameId;
             if (string.IsNullOrWhiteSpace(gameId))
             {
                 Debug.LogWarning("MonetizacionManager: falta el Game ID de Unity Ads para esta plataforma.");
-                return;
+                return false;
             }
-            if (!Advertisement.isInitialized && Advertisement.isSupported)
+            if (!Advertisement.isSupported)
             {
-                Advertisement.Initialize(gameId, modoPrueba, this);
+                Debug.LogWarning("MonetizacionManager: Unity Ads no está disponible en esta plataforma.", this);
+                return false;
             }
+            if (!Advertisement.isInitialized && !adsInicializando)
+            {
+                adsInicializando = true;
+                try
+                {
+                    Advertisement.Initialize(gameId, modoPrueba, this);
+                }
+                catch (Exception excepcion)
+                {
+                    adsInicializando = false;
+                    Debug.LogError($"MonetizacionManager: no se pudo inicializar Unity Ads. {excepcion}", this);
+                    return false;
+                }
+            }
+            return Advertisement.isInitialized || adsInicializando;
         }
 
         private async void InicializarIAP()
@@ -198,9 +240,7 @@ namespace RiftDeck.Monetizacion
             Debug.LogWarning(
                 $"MonetizacionManager: compra fallida ({compraFallida.FailureReason}): {compraFallida.Details}",
                 this);
-#if UNITY_EDITOR
-            compraSolicitadaEnEditor = false;
-#endif
+            compraSolicitadaEnSesion = false;
         }
 
         private void AlDiferirCompra(string tienda, DeferredOrder compra)
@@ -222,7 +262,7 @@ namespace RiftDeck.Monetizacion
         private void AplicarCompraSinAnunciosDesdeIAP(bool compraSolicitada)
         {
 #if UNITY_EDITOR
-            if (ignorarRestauracionCompraEnEditor && (!compraSolicitada || !compraSolicitadaEnEditor))
+            if (ignorarRestauracionCompraEnEditor && (!compraSolicitada || !compraSolicitadaEnSesion))
             {
                 Debug.Log(
                     "MonetizacionManager: se ignoró una compra anterior tras resetearla para pruebas en el Editor.",
@@ -230,18 +270,27 @@ namespace RiftDeck.Monetizacion
                 return;
             }
 
-            if (compraSolicitadaEnEditor)
+            if (compraSolicitadaEnSesion)
             {
                 ignorarRestauracionCompraEnEditor = false;
-                compraSolicitadaEnEditor = false;
                 UnityEditor.EditorPrefs.DeleteKey(PrefIgnorarReciboEnEditor);
             }
 #endif
+            if (ForzarModoConAnunciosEnPruebas && (!compraSolicitada || !compraSolicitadaEnSesion))
+            {
+                Debug.Log(
+                    "MonetizacionManager: se ignoró una compra anterior; el modo de pruebas conserva los anuncios activos.",
+                    this);
+                return;
+            }
+
             ActivarModoSinAnuncios();
+            compraSolicitadaEnSesion = false;
         }
 
         public void OnInitializationComplete()
         {
+            adsInicializando = false;
             if (!SinAnuncios)
             {
                 MostrarBannerInferior();
@@ -251,7 +300,12 @@ namespace RiftDeck.Monetizacion
 
         public void OnInitializationFailed(UnityAdsInitializationError error, string message)
         {
+            adsInicializando = false;
             Debug.LogError($"MonetizacionManager: Error iniciando Ads ({error}): {message}");
+            if (alCompletarRecompensa == null) return;
+
+            alCompletarRecompensa = null;
+            NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado.Reintentar);
         }
 
         // ==========================================
@@ -260,7 +314,7 @@ namespace RiftDeck.Monetizacion
 
         public void MostrarBannerInferior()
         {
-            if (SinAnuncios) return;
+            if (SinAnuncios || !Advertisement.isInitialized) return;
 
             Advertisement.Banner.SetPosition(BannerPosition.BOTTOM_CENTER);
             BannerLoadOptions loadOptions = new BannerLoadOptions
@@ -282,8 +336,9 @@ namespace RiftDeck.Monetizacion
 
         public void CargarRewarded()
         {
-            rewardedCargado = false;
-            Advertisement.Load(rewardedId, this);
+            if (reintentoCargaRewarded == null)
+                intentosCargaRewarded = 0;
+            IntentarCargarRewarded();
         }
 
         public void MostrarAnuncioParaDuplicar(Action onRecompensaOtorgada)
@@ -295,41 +350,192 @@ namespace RiftDeck.Monetizacion
                 return;
             }
 
+            if (onRecompensaOtorgada == null)
+            {
+                Debug.LogWarning("MonetizacionManager: se solicitó un anuncio recompensado sin callback de recompensa.", this);
+                return;
+            }
+
+            if (rewardedMostrandose || alCompletarRecompensa != null)
+            {
+                Debug.LogWarning("MonetizacionManager: ya hay una solicitud de anuncio recompensado en curso.", this);
+                return;
+            }
+
+            alCompletarRecompensa = onRecompensaOtorgada;
+            NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado.Cargando);
+
             if (rewardedCargado)
             {
-                alCompletarRecompensa = onRecompensaOtorgada;
+                MostrarRewardedPendiente();
+                return;
+            }
+
+            if (!rewardedCargando && reintentoCargaRewarded == null)
+                intentosCargaRewarded = 0;
+            IntentarCargarRewarded();
+        }
+
+        void IntentarCargarRewarded()
+        {
+            if (rewardedCargado || rewardedCargando || reintentoCargaRewarded != null)
+                return;
+
+            if (string.IsNullOrWhiteSpace(rewardedId))
+            {
+                Debug.LogError("MonetizacionManager: configura el Placement ID recompensado exacto en el Inspector.", this);
+                NotificarFalloCargaRewarded();
+                return;
+            }
+
+            if (!Advertisement.isSupported)
+            {
+                Debug.LogWarning("MonetizacionManager: no se puede cargar el anuncio recompensado en esta plataforma.", this);
+                NotificarFalloCargaRewarded();
+                return;
+            }
+
+            if (!Advertisement.isInitialized)
+            {
+                if (!InicializarAds())
+                    NotificarFalloCargaRewarded();
+                return;
+            }
+
+            rewardedCargando = true;
+            try
+            {
+                Advertisement.Load(rewardedId, this);
+            }
+            catch (Exception excepcion)
+            {
+                rewardedCargando = false;
+                Debug.LogWarning($"MonetizacionManager: excepción al cargar el anuncio recompensado. {excepcion}", this);
+                ProgramarReintentoCargaRewarded();
+            }
+        }
+
+        void MostrarRewardedPendiente()
+        {
+            if (!rewardedCargado || rewardedMostrandose || alCompletarRecompensa == null)
+                return;
+
+            rewardedCargado = false;
+            rewardedMostrandose = true;
+            NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado.Mostrando);
+            try
+            {
                 Advertisement.Show(rewardedId, this);
             }
-            else
+            catch (Exception excepcion)
             {
-                Debug.LogWarning("MonetizacionManager: El anuncio recompensado aún no está listo.");
+                rewardedMostrandose = false;
+                alCompletarRecompensa = null;
+                Debug.LogWarning($"MonetizacionManager: excepción al mostrar el anuncio recompensado. {excepcion}", this);
+                NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado.Reintentar);
                 CargarRewarded();
             }
+        }
+
+        void NotificarFalloCargaRewarded()
+        {
+            if (alCompletarRecompensa == null) return;
+            alCompletarRecompensa = null;
+            NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado.Reintentar);
+        }
+
+        void ProgramarReintentoCargaRewarded()
+        {
+            if (intentosCargaRewarded < MaxReintentosCargaRewarded)
+            {
+                intentosCargaRewarded++;
+                if (reintentoCargaRewarded == null)
+                    reintentoCargaRewarded = StartCoroutine(ReintentarCargaRewarded());
+                return;
+            }
+
+            intentosCargaRewarded = 0;
+            NotificarFalloCargaRewarded();
+        }
+
+        IEnumerator ReintentarCargaRewarded()
+        {
+            yield return new WaitForSecondsRealtime(EsperaReintentoRewarded);
+            reintentoCargaRewarded = null;
+            IntentarCargarRewarded();
+        }
+
+        void NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado estado)
+        {
+            AlCambiarEstadoAnuncioRecompensado?.Invoke(estado);
         }
 
         public void OnUnityAdsAdLoaded(string placementId)
         {
-            if (placementId == rewardedId) rewardedCargado = true;
+            if (placementId != rewardedId) return;
+
+            rewardedCargando = false;
+            rewardedCargado = true;
+            intentosCargaRewarded = 0;
+            if (reintentoCargaRewarded != null)
+            {
+                StopCoroutine(reintentoCargaRewarded);
+                reintentoCargaRewarded = null;
+            }
+            MostrarRewardedPendiente();
         }
 
         public void OnUnityAdsShowComplete(string placementId, UnityAdsShowCompletionState showCompletionState)
         {
-            if (placementId == rewardedId)
+            if (placementId != rewardedId) return;
+
+            rewardedMostrandose = false;
+            var recompensa = alCompletarRecompensa;
+            alCompletarRecompensa = null;
+            try
             {
-                var recompensa = alCompletarRecompensa;
-                alCompletarRecompensa = null;
                 if (showCompletionState == UnityAdsShowCompletionState.COMPLETED)
                     recompensa?.Invoke();
+                else
+                    NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado.Reintentar);
+            }
+            finally
+            {
                 CargarRewarded();
             }
         }
 
-        public void OnUnityAdsFailedToLoad(string placementId, UnityAdsLoadError error, string message) { }
+        public void OnUnityAdsFailedToLoad(string placementId, UnityAdsLoadError error, string message)
+        {
+            if (placementId != rewardedId) return;
+
+            rewardedCargando = false;
+            if (error.ToString().Equals("INVALID_ARGUMENT", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(message) &&
+                 message.IndexOf("does not exist", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                string gameId = Application.platform == RuntimePlatform.IPhonePlayer ? iosGameId : androidGameId;
+                Debug.LogError(
+                    $"MonetizacionManager: Placement ID '{rewardedId}' inválido para el Game ID '{gameId}'. " +
+                    "Verifica que el Placement ID coincida exactamente con el configurado en Unity Ads Dashboard. No se reintentará esta configuración.",
+                    this);
+                NotificarFalloCargaRewarded();
+                return;
+            }
+
+            Debug.LogWarning(
+                $"MonetizacionManager: falló la carga del anuncio recompensado ({error}): {message}",
+                this);
+            ProgramarReintentoCargaRewarded();
+        }
+
         public void OnUnityAdsShowFailure(string placementId, UnityAdsShowError error, string message)
         {
             if (placementId != rewardedId) return;
+            rewardedMostrandose = false;
             alCompletarRecompensa = null;
-            Debug.LogWarning($"MonetizacionManager: no se pudo mostrar el anuncio recompensado. {message}");
+            Debug.LogWarning($"MonetizacionManager: no se pudo mostrar el anuncio recompensado ({error}): {message}", this);
+            NotificarEstadoAnuncioRecompensado(EstadoAnuncioRecompensado.Reintentar);
             CargarRewarded();
         }
         public void OnUnityAdsShowStart(string placementId) { }
@@ -344,9 +550,7 @@ namespace RiftDeck.Monetizacion
             if (SinAnuncios) return;
             if (purchasingController != null && productoSinAnunciosDisponible)
             {
-#if UNITY_EDITOR
-                compraSolicitadaEnEditor = true;
-#endif
+                compraSolicitadaEnSesion = true;
                 purchasingController.PurchaseProduct(ProductoSinAnuncios, nombreTienda);
                 return;
             }
@@ -396,7 +600,7 @@ namespace RiftDeck.Monetizacion
         public void ResetearCompraEnEditor()
         {
             ignorarRestauracionCompraEnEditor = true;
-            compraSolicitadaEnEditor = false;
+            compraSolicitadaEnSesion = false;
             UnityEditor.EditorPrefs.SetBool(PrefIgnorarReciboEnEditor, true);
             PlayerPrefs.DeleteKey(PrefSinAnuncios);
             PlayerPrefs.Save();
