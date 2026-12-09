@@ -93,6 +93,16 @@ namespace RiftDeck.Partida
             jugadores[jugador - 1].puntosPorRonda[RondaActual - 1] += puntos;
         }
 
+        /// <summary>Quita puntos de la ronda actual (el golpe del bicho); nunca baja de 0.</summary>
+        public void RestarPuntos(int jugador, int puntos)
+        {
+            ValidarJugador(jugador);
+            RequerirPartidaActiva();
+            if (puntos < 0) throw new ArgumentOutOfRangeException(nameof(puntos), "Los puntos no pueden ser negativos.");
+            var r = jugadores[jugador - 1].puntosPorRonda;
+            r[RondaActual - 1] = Math.Max(0, r[RondaActual - 1] - puntos);
+        }
+
         /// <summary>Puntos de un jugador en una ronda concreta (1 a RondasTotales).</summary>
         public int ObtenerPuntosRonda(int jugador, int ronda)
         {

@@ -228,11 +228,11 @@ namespace RiftDeck.Combate
             if (e.ocultoPorNiebla) return ("Intención: ???", PaletaUI.Suave);
             switch (e.intencion)
             {
-                case Intencion.GolpeFuerte: return ($"Golpe fuerte {e.intencionValor}", PaletaUI.Rojo);
+                case Intencion.GolpeFuerte: return ($"Golpe fuerte -{e.intencionValor * PuntosPorGolpe} pts", PaletaUI.Rojo);
                 case Intencion.Protegerse: return ("Se protegerá", PaletaUI.Azul);
                 case Intencion.Endurecerse: return ("Se endurecerá", PaletaUI.Azul);
                 case Intencion.Curarse: return ($"Se curará {e.intencionValor}", PaletaUI.Menta);
-                default: return ($"Ataca {e.intencionValor}", PaletaUI.Rosa);
+                default: return ($"Ataca -{e.intencionValor * PuntosPorGolpe} pts", PaletaUI.Rosa);
             }
         }
 
@@ -309,17 +309,13 @@ namespace RiftDeck.Combate
                 yield return new WaitForSeconds(0.5f);
                 yield break;
             }
-            int golpe = e.intencionValor;
-            e.vida = Mathf.Max(0, e.vida - golpe);
-            if (panelEnemigo != null) panelEnemigo.Texto($"-{golpe} PV a {Ajustes.NombreCorto(e.jugador)}", PaletaUI.Rojo);
+            // los jugadores no tienen vida: el golpe del bicho les quita puntos del piso (nunca baja de 0)
+            int quitados = RestarPuntos(e, e.intencionValor * PuntosPorGolpe);
+            if (panelEnemigo != null)
+                panelEnemigo.Texto(quitados > 0 ? $"-{quitados} PTS a {Ajustes.NombreCorto(e.jugador)}" : $"{Ajustes.NombreCorto(e.jugador)} no tiene puntos que perder", PaletaUI.Rojo);
             Ajustes.Vibrar();
             Refrescar();
             yield return new WaitForSeconds(0.6f);
-            if (e.vida <= 0)
-            {
-                e.noqueado = true;
-                yield return Aviso($"{Ajustes.NombreCorto(e.jugador)} queda fuera de este piso", "¡NOQUEADO!", PaletaUI.Rojo, null);
-            }
         }
 
         /// <summary>

@@ -40,9 +40,13 @@ namespace RiftDeck.UI
             puntos.text = puntosActuales.ToString("N0", Colombia);
             if (!string.IsNullOrEmpty(extra) && textoExtra == null) CrearExtra();
             if (textoExtra != null) textoExtra.text = extra ?? "";
+            // vidaMaxima 0 = sin vida (Combate: el bicho quita puntos, no vida): no hay corazones
             int llenos = vidaMaxima > 3 ? Mathf.CeilToInt(3f * Mathf.Max(0, vida) / vidaMaxima) : vida;
             for (int i = 0; i < corazones.Length; i++)
+            {
+                corazones[i].gameObject.SetActive(vidaMaxima > 0);
                 corazones[i].sprite = i < llenos ? corazonLleno : corazonVacio;
+            }
             marcoActivo.enabled = activo;
             grupo.alpha = activo ? 1f : 0.72f;
         }

@@ -15,7 +15,7 @@ namespace RiftDeck.Combate
     /// su propia copia del bicho del piso. En su turno juega la zona cuantas veces quiera
     /// mientras le alcance el maná; al PASAR, actúa su bicho y le toca al otro (si el otro ya
     /// terminó su piso, sigue el mismo). El piso termina cuando los dos terminaron (bicho muerto,
-    /// noqueado o sin turnos); entonces sigue el próximo piso o Resultados.
+    /// sin turnos); entonces sigue el próximo piso o Resultados.
     /// El daño lo calcula <see cref="MotorDano"/> (§4.2); esta clase solo traduce y anima.
     /// Partes: Estados (efectos, enemigo, Caballero) y Sabotaje (Fase 11).
     /// </summary>
@@ -27,7 +27,6 @@ namespace RiftDeck.Combate
         const int BonoPorTurnoSobrante = 10;
         const int BonoReaccion = 5, BonoDebilidad = 3, BonoCadenaLarga = 10;
         const float Overkill = 0.25f;
-        const int CuraEntrePisos = 10;
 
         [SerializeField] ManoCartas manoCartas;
         [SerializeField] ControladorTurnos controladorTurnos;
@@ -206,8 +205,6 @@ namespace RiftDeck.Combate
                 e.mana.NuevoEnemigo();
                 e.turno = 0;
                 e.muerto = e.sinTurnos = false;
-                if (e.noqueado) e.vida = Mathf.Max(e.vida, 15);
-                e.noqueado = false;
                 e.seLevanto = e.penitenciaLanzada = false;
                 e.puntosPiso = 0;
                 e.descarte.AddRange(e.retenidas);
@@ -242,7 +239,6 @@ namespace RiftDeck.Combate
                 if (controladorFinPartida != null) controladorFinPartida.FinalizarPartida();
                 yield break;
             }
-            foreach (var e in peleas) e.vida = Mathf.Min(Enfrentamiento.VidaJugador, e.vida + CuraEntrePisos);
             yield return OfrecerAumento(piso);
             yield return EmpezarPiso(piso + 1);
         }
@@ -622,6 +618,20 @@ namespace RiftDeck.Combate
             }
         }
 
+        /// <summary>Cada punto de ataque del bicho quita esto de puntos al jugador.</summary>
+        const int PuntosPorGolpe = 5;
+
+        /// <summary>Quita puntos del piso actual (nunca baja de 0). Devuelve cuántos quitó.</summary>
+        int RestarPuntos(Enfrentamiento e, int pts)
+        {
+            int quitados = Mathf.Min(pts, e.puntosPiso);
+            if (quitados <= 0) return 0;
+            e.puntosPiso -= quitados;
+            partida.RestarPuntos(e.jugador, quitados);
+            puntuacionActualizada?.Invoke(partida.ObtenerPuntosTotales(e.jugador));
+            return quitados;
+        }
+
         void SumarPuntos(Enfrentamiento e, int pts, string tipo)
         {
             if (pts <= 0) return;
@@ -678,10 +688,10 @@ namespace RiftDeck.Combate
                 var p = peleas[j - 1];
                 var hud = j == 1 ? hudJugador1 : hudJugador2;
                 if (hud == null) continue;
-                string bicho = p.muerto ? "bicho muerto" : p.noqueado ? "noqueado" : $"bicho {Mathf.Max(0, p.vidaEnemigo)}/{p.enemigo?.vida}";
+                string bicho = p.muerto ? "bicho muerto" : $"bicho {Mathf.Max(0, p.vidaEnemigo)}/{p.enemigo?.vida}";
                 int enMano = p == e ? manoCartas.CartasEnMano().Count + manoCartas.CartasEnZona().Count : Guardadas(p).childCount;
                 string boca = $" · mano {enMano}/{CapacidadDe(p)}" + (p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "") + EstadoPrismaticos(p);
-                hud.Mostrar(j, p.vida, Enfrentamiento.VidaJugador, partida.ObtenerPuntosTotales(j), j == Activo, bicho + boca);
+                hud.Mostrar(j, 0, 0, partida.ObtenerPuntosTotales(j), j == Activo, bicho + boca);
                 hud.MostrarAumentos(p.aumentos);
             }
             if (panelEnemigo != null) { var (ti, ci) = TextoIntencion(e); panelEnemigo.MostrarIntencion(ti, ci); }

@@ -12,7 +12,6 @@ namespace RiftDeck.Combate
     /// </summary>
     public sealed class Enfrentamiento
     {
-        public const int VidaJugador = 30;
 
         public readonly int jugador;
         public DatosEnemigo enemigo;
@@ -27,9 +26,8 @@ namespace RiftDeck.Combate
         /// <summary>Penitencia: cartas marcadas que vuelven a la mano cada turno hasta jugarlas.</summary>
         public readonly List<CartaSO> retenidas = new List<CartaSO>();
 
-        public int vida = VidaJugador;
-        public bool noqueado, muerto, sinTurnos;
-        public bool Terminado => noqueado || muerto || sinTurnos;
+        public bool muerto, sinTurnos;
+        public bool Terminado => muerto || sinTurnos;
         public bool seLevanto, penitenciaLanzada;
         public int puntosPiso;
         public bool jugoEsteTurno, bonoCadenaDado;
