@@ -40,11 +40,24 @@ namespace RiftDeck.UI
 
         void Start()
         {
-            modo.text = ModoPartida.Rapida ? "PARTIDA RÁPIDA · 1 RONDA" : $"DUELO LOCAL · {ModoPartida.RondasDuelo} RONDAS";
-            nombreJ1.text = Ajustes.NombreCorto(1).ToUpperInvariant();
-            nombreJ2.text = Ajustes.NombreCorto(2).ToUpperInvariant();
+            bool online = RiftDeck.Red.SesionOnline.Activa;
+            if (online)
+            {
+                // Semilla y rondas las trae la sesión (ya acordadas con el rival).
+                ModoPartida.Rondas = RiftDeck.Red.SesionOnline.Rondas;
+                ModoPartida.Semilla = RiftDeck.Red.SesionOnline.Semilla;
+            }
+            else
+            {
+                ModoPartida.Semilla = Random.Range(1, 0xFFFFFF);
+            }
 
-            ModoPartida.Semilla = Random.Range(1, 0xFFFFFF);
+            modo.text = online
+                ? (ModoPartida.Rapida ? "PARTIDA ONLINE · 1 RONDA" : $"DUELO ONLINE · {ModoPartida.Rondas} RONDAS")
+                : (ModoPartida.Rapida ? "PARTIDA RÁPIDA · 1 RONDA" : $"DUELO LOCAL · {ModoPartida.RondasDuelo} RONDAS");
+            nombreJ1.text = (online ? RiftDeck.Red.SesionOnline.NombreJ1 : Ajustes.NombreCorto(1)).ToUpperInvariant();
+            nombreJ2.text = (online ? RiftDeck.Red.SesionOnline.NombreJ2 : Ajustes.NombreCorto(2)).ToUpperInvariant();
+
             semilla.text = ModoPartida.Codigo(ModoPartida.Semilla);
             var rng = new System.Random(ModoPartida.Semilla);
             var primero = primeros[rng.Next(primeros.Length)];
@@ -95,7 +108,30 @@ namespace RiftDeck.UI
                 numero.fontSize = 32;
                 yield return new WaitForSeconds(0.92f);
             }
+
+            // Online: ambos teléfonos arrancan el combate en el mismo instante de red.
+            if (RiftDeck.Red.SesionOnline.Activa) yield return SincronizarArranque();
+
             SceneManager.LoadScene(escenaCombate);
+        }
+
+        /// <summary>
+        /// La autoridad fija un instante de arranque sobre el reloj sincronizado de red y ambos
+        /// esperan a alcanzarlo, para que el combate empiece a la vez. Si algo falla, un tope de
+        /// 5 s evita quedarse colgado.
+        /// </summary>
+        IEnumerator SincronizarArranque()
+        {
+            var red = RiftDeck.Red.ServicioRedFirebase.Obtener();
+            if (red.EsAutoridad && red.TiempoInicioPartida <= 0)
+                red.FijarInicioPartida(red.TiempoRed + 1.0);
+
+            float tope = 5f;
+            while ((red.TiempoInicioPartida <= 0 || red.TiempoRed < red.TiempoInicioPartida) && tope > 0f)
+            {
+                tope -= Time.deltaTime;
+                yield return null;
+            }
         }
     }
 }
