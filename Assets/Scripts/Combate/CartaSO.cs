@@ -19,6 +19,10 @@ namespace RiftDeck.Combate
         public TipoSabotaje sabotaje;
         [Tooltip("Solo para las cartas de Respuesta")]
         public TipoRespuesta respuesta;
+        [Tooltip("Solo para las cartas de Utilidad")]
+        public TipoUtilidad utilidad;
+        [Tooltip("Cuántas cartas roba o quema (Utilidad) o cuántas cartas al azar toca (sabotajes de mano)")]
+        [Min(0)] public int cantidad;
         [TextArea] public string descripcion;
         public Sprite spriteIlustracion;
         [Header("Especiales (aumentos, Fase 10b)")]
@@ -28,6 +32,8 @@ namespace RiftDeck.Combate
         public string[] compuestos = new string[0];
         [Tooltip("arma, prohibido… (vacío = carta normal)")]
         public string especial = "";
+        [Tooltip("Para jugarla hay que quemar antes esta cantidad de cartas de la mano, elegidas (Cataclismo)")]
+        [Min(0)] public int quemarAlJugar;
 
         public bool TieneIlustracion => spriteIlustracion != null;
         public bool EsFisica => TiposDanoUtil.EsFisico(tipoDano);

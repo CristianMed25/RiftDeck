@@ -51,7 +51,7 @@ MonoBehaviour:
     familia: impacto
     arte: {fileID: 21300000, guid: 0d2c37353956e7049a0937df5946cae2, type: 3}
   - nombre: El Colgado
-    familia: perforante
+    familia: sabotaje
     arte: {fileID: 21300000, guid: e8745b5da3eccb540889b3ed9e59bcac, type: 3}
   - nombre: La Muerte
     familia: cortante
@@ -60,16 +60,16 @@ MonoBehaviour:
     familia: mana
     arte: {fileID: 21300000, guid: f9bbd3b95aa96a2469374011e9a67dd1, type: 3}
   - nombre: El Diablo
-    familia: elemental
+    familia: sabotaje
     arte: {fileID: 21300000, guid: a7a8e56a5363fe34696148421fd4e7b5, type: 3}
   - nombre: La Torre
-    familia: elemental
+    familia: sabotaje
     arte: {fileID: 21300000, guid: 65db8713fedbe384b97ddadb83a66b7f, type: 3}
   - nombre: La Estrella
     familia: perforante
     arte: {fileID: 21300000, guid: 3ac6f0cde43de9447825fb2438f505d0, type: 3}
   - nombre: La Luna
-    familia: cortante
+    familia: sabotaje
     arte: {fileID: 21300000, guid: bd2ecc2fb2ac7ef41971b6f9e06efc37, type: 3}
   - nombre: El Sol
     familia: elemental

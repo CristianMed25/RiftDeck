@@ -97,6 +97,7 @@ namespace RiftDeck.UI
 
         IEnumerator Nuclear(Vector2 centro)
         {
+            SonidoRift.Efecto("nuclear", 0.03f);
             // el hongo sube desde los pies del enemigo, a x2 y más lento que las explosiones
             if (cartas.hongo != null && cartas.hongo.Length > 0)
             {

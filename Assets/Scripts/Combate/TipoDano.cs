@@ -29,9 +29,12 @@ namespace RiftDeck.Combate
         Rafaga
     }
 
-    public enum CategoriaCarta { Ataque, Sabotaje, Respuesta }
+    public enum CategoriaCarta { Ataque, Sabotaje, Respuesta, Utilidad }
 
-    public enum TipoSabotaje { Ninguno, CeboElemental, Niebla, Rompecadenas, Impuesto, EscudoPrestado, Panico }
+    /// <summary>Cartas de utilidad: robar, reciclar (quema 1 y roba 2) o purgar (quema y gana reserva).</summary>
+    public enum TipoUtilidad { Ninguna, Robar, Reciclar, Purgar }
+
+    public enum TipoSabotaje { Ninguno, CeboElemental, Niebla, Rompecadenas, Impuesto, EscudoPrestado, Panico, Saqueo, ManoCorta, Inflacion, CargaSecreta, Avalancha }
 
     public enum TipoRespuesta { Ninguna, Disipar, Reflejo, Prevision }
 

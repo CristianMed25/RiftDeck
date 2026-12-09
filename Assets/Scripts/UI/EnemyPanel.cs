@@ -311,6 +311,7 @@ namespace RiftDeck.UI
         public IEnumerator Curar(int cantidad, int desde, int hasta, int maxima)
         {
             animacion.Reproducir("idle");
+            SonidoRift.Efecto("curar");
             if (efectoCurar != null && efectoCurar.Length > 0) StartCoroutine(CuadrosSobreSprite(efectoCurar, 16f));
             if (numeroFlotante != null) StartCoroutine(Subir("+" + cantidad.ToString("N0", Colombia), PaletaUI.Menta));
             const float duracion = 0.8f;
@@ -417,6 +418,11 @@ namespace RiftDeck.UI
         public void Impacto(int dano, Color color, Vector2? donde, Efecto efecto)
         {
             animacion.Reproducir("golpe");
+            SonidoRift.Efecto(efecto switch
+            {
+                Efecto.Bala => "bala", Efecto.Explosion => "explosion", Efecto.ExplosionGrande => "boom",
+                Efecto.Fuego => "fuego", Efecto.Hielo => "hielo", Efecto.Rayo => "rayo", _ => "golpe",
+            }, 0.12f);
             StopCoroutine(nameof(Sacudir));
             StartCoroutine(nameof(Sacudir));
             var punto = donde.HasValue ? PuntoDelSprite(donde.Value) : NumeroCentro();
@@ -471,6 +477,7 @@ namespace RiftDeck.UI
         public IEnumerator Morir()
         {
             animacion.Reproducir("muerte");
+            SonidoRift.Efecto("muerte", 0.05f);
             yield return new WaitForSeconds(animacion.Duracion("muerte") + 0.3f);
             for (float t = 0; t < 0.3f; t += Time.deltaTime)
             {

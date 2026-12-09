@@ -127,6 +127,36 @@ namespace RiftDeck.UI
         /// <summary>Quita una carta de la mano o la zona con la animación de descarte.</summary>
         public void Descartar(CardView carta) => Descartar(new List<CardView> { carta });
 
+        /// <summary>Quema cartas de la mano (se desborda o se queman a propósito), con su animación.</summary>
+        public void Quemar(List<CardView> cartas)
+        {
+            int n = 0;
+            foreach (var carta in cartas)
+            {
+                if (carta == null) continue;
+                if (carta == inspeccionada) Inspeccionar(null);
+                carta.Mano = null;
+                var antes = carta.Visual.position;
+                carta.transform.SetParent(canvas.transform, true);
+                carta.transform.SetAsLastSibling();
+                carta.VolarDesde(antes);
+                if (carta.isActiveAndEnabled) carta.StartCoroutine(carta.Quemar(n++ * 0.08f));
+                else Destroy(carta.gameObject);
+            }
+        }
+
+        /// <summary>Saca las cartas de la mano sin descartarlas (se guardan para el próximo turno).</summary>
+        public void Guardar(List<CardView> cartas, Transform donde)
+        {
+            foreach (var carta in cartas)
+            {
+                if (carta == null) continue;
+                if (carta == inspeccionada) Inspeccionar(null);
+                carta.Mano = null;
+                carta.transform.SetParent(donde, false);
+            }
+        }
+
         void Descartar(List<CardView> cartas)
         {
             var destino = origenReparto != null ? origenReparto.position : mano.position;

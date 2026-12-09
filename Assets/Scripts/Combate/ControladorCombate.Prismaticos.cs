@@ -36,6 +36,7 @@ namespace RiftDeck.Combate
         const int ArmasParaArsenal = 5;
         const int MaxArcanosEnMano = 5, MaxTrios = 5;
         const double BonoTrio = 15, BonoArcanoSolo = 100;
+        const string FamiliaSabotaje = "sabotaje";
 
         static readonly string[] ElementosArcano = { "fuego", "hielo", "rayo", "toxina", "luz", "oscuridad" };
 
@@ -154,7 +155,7 @@ namespace RiftDeck.Combate
                 foreach (var t in TiposDeFamilia(par.Key))
                     j.amplificar[t] = (j.amplificar.TryGetValue(t, out var b) ? b : 0) + par.Value;
             var arcanos = manoCartas.CartasEnZona().FindAll(c => c.Datos.EsArcano);
-            if (arcanos.Count != 1 || arcanos[0].Datos.tipo == ArcanosMayores.FamiliaMana) return;
+            if (arcanos.Count != 1 || arcanos[0].Datos.tipo == ArcanosMayores.FamiliaMana || arcanos[0].Datos.tipo == FamiliaSabotaje) return;
             foreach (var t in TiposDeFamilia(arcanos[0].Datos.tipo))
                 j.amplificar[t] = (j.amplificar.TryGetValue(t, out var b) ? b : 0) + BonoArcanoSolo;
         }
@@ -250,6 +251,7 @@ namespace RiftDeck.Combate
 
             var arcanos = zona.FindAll(v => v.Datos.EsArcano);
             foreach (var a in arcanos) e.arcanos.Remove(a.Datos.arcano - 1);
+            if (arcanos.Count == 1 && arcanos[0].Datos.tipo == FamiliaSabotaje) yield return SabotajeGratis(e);
             if (arcanos.Count == 1 && arcanos[0].Datos.tipo == ArcanosMayores.FamiliaMana)
             {
                 e.mana.SumarReserva(2);
@@ -266,9 +268,11 @@ namespace RiftDeck.Combate
             {
                 string f = a.Datos.tipo;
                 if (f == ArcanosMayores.FamiliaMana) e.manaArcano++;
+                else if (f == FamiliaSabotaje) e.descuentoSabotaje++;
                 else e.bonoArcano[f] = (e.bonoArcano.TryGetValue(f, out var b) ? b : 0) + BonoTrio;
             }
             if (e.manaArcano > 0) lineas.Add($"+{e.manaArcano} reserva por turno");
+            if (e.descuentoSabotaje > 0) lineas.Add($"sabotajes -{e.descuentoSabotaje} de reserva");
             foreach (var par in e.bonoArcano) lineas.Add($"+{par.Value:0} % {par.Key}");
             yield return Aviso($"Trío arcano {e.trios}/{MaxTrios} · " + string.Join(" · ", lineas), "¡TRÍO ARCANO!", PaletaUI.Violeta, null, 16);
         }
@@ -303,9 +307,11 @@ namespace RiftDeck.Combate
             var d = v.Datos;
             if (d.EsArcano)
             {
-                bool mana = d.tipo == ArcanosMayores.FamiliaMana;
+                bool mana = d.tipo == ArcanosMayores.FamiliaMana, sab = d.tipo == FamiliaSabotaje;
                 return $"ARCANO · {d.nombre} ({d.tipo}) · cuesta 0\n" +
-                       (mana ? "Solo: +2 de reserva. Trío: +1 de reserva por turno." : $"Solo: ×2 al daño {d.tipo} de la jugada.\nTrío: +{BonoTrio:0} % permanente a su familia.") +
+                       (mana ? "Solo: +2 de reserva. Trío: +1 de reserva por turno."
+                        : sab ? "Solo: pone gratis un sabotaje al azar en el lado del rival.\nTrío: tus sabotajes cuestan 1 menos de reserva."
+                        : $"Solo: ×2 al daño {d.tipo} de la jugada.\nTrío: +{BonoTrio:0} % permanente a su familia.") +
                        $"\nTríos {e.trios}/{MaxTrios}";
             }
             if (d.Es(DatosCarta.Arsenal))

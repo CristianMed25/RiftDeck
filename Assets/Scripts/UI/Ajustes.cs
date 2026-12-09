@@ -15,7 +15,7 @@ namespace RiftDeck.UI
         public static float Musica
         {
             get => PlayerPrefs.GetFloat("musica", 0.7f);
-            set { PlayerPrefs.SetFloat("musica", value); Guardar(); }
+            set { PlayerPrefs.SetFloat("musica", value); Guardar(); SonidoRift.ActualizarVolumen(); }
         }
 
         public static float Efectos
@@ -81,8 +81,8 @@ namespace RiftDeck.UI
         {
             int nivel = NivelesCalidad[Mathf.Clamp(Calidad, 0, NivelesCalidad.Length - 1)];
             if (nivel < QualitySettings.names.Length) QualitySettings.SetQualityLevel(nivel, true);
-            // todavía no hay música: los efectos mandan el volumen general
-            AudioListener.volume = Efectos;
+            // la música y los efectos van por separado (SonidoRift lee Musica y Efectos)
+            AudioListener.volume = 1f;
         }
 
         /// <summary>Borra el oro y los cosméticos; conserva las opciones y los nombres.</summary>

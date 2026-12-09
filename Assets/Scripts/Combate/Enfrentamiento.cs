@@ -42,6 +42,12 @@ namespace RiftDeck.Combate
         public int todoONada;
         public float probProhibido = 0.125f;
         /// <summary>Racha de golpes seguidos del mismo tipo: cada golpe suma probabilidad de su estado.</summary>
+        /// <summary>Quemadas este piso: vuelven al mazo en el próximo.</summary>
+        public readonly List<CartaSO> agotadas = new List<CartaSO>();
+        /// <summary>Sabotajes: cartas de más en el próximo robo (Avalancha) y mano máxima de menos (Mano corta).</summary>
+        public int robarExtra, capacidadMenos;
+        /// <summary>Tríos de arcanos de sabotaje: los sabotajes cuestan esto menos de reserva.</summary>
+        public int descuentoSabotaje;
         public string rachaTipo;
         public int rachaCuenta;
         /// <summary>Imbuir: el físico que absorbió una marca y su elemento, por cuántos pases más dura.</summary>

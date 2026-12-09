@@ -155,7 +155,8 @@ namespace RiftDeck.UI
             if (!carta.EsAtaque)
             {
                 dano.text = "";
-                franja.color = carta.categoria == CategoriaCarta.Sabotaje ? PaletaUI.Rosa : PaletaUI.Menta;
+                franja.color = carta.categoria == CategoriaCarta.Sabotaje ? PaletaUI.Rosa
+                    : carta.categoria == CategoriaCarta.Utilidad ? PaletaUI.Oro : PaletaUI.Menta;
             }
         }
 
@@ -296,6 +297,14 @@ namespace RiftDeck.UI
             }
             if (cara != null) cara.color = Color.white;
             if (efecto != null) Destroy(efecto.gameObject);
+        }
+
+        /// <summary>Quita todos los estados de la carta (piso nuevo: la Penitencia se va).</summary>
+        public void LimpiarEstados()
+        {
+            if (estados.Count == 0) return;
+            estados.Clear();
+            MostrarCosto();
         }
 
         public void PonerEstado(DatosEstado estado)
@@ -456,6 +465,87 @@ namespace RiftDeck.UI
         }
 
         /// <summary>Descarte animado: la carta vuela hacia el mazo, se achica y se apaga; después se destruye.</summary>
+        /// <summary>Sabotaje Carga secreta: al jugarla, en vez de dañar, ayuda al bicho (cura, barrera o limpia).</summary>
+        [System.NonSerialized] public string cargaSecreta;
+
+        UnityEngine.UI.Image marca;
+
+        /// <summary>Marca roja de "elegida para quemar".</summary>
+        public void Marcar(bool si)
+        {
+            if (marca == null)
+            {
+                var go = new GameObject("Marca", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                go.layer = gameObject.layer;
+                var r = (RectTransform)go.transform;
+                r.SetParent(visual, false);
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+                marca = go.GetComponent<UnityEngine.UI.Image>();
+                marca.raycastTarget = false;
+                marca.color = new Color(PaletaUI.Rojo.r, PaletaUI.Rojo.g, PaletaUI.Rojo.b, 0.45f);
+            }
+            marca.transform.SetAsLastSibling();
+            marca.gameObject.SetActive(si);
+            desplazamientoObjetivo = si ? new Vector2(0, 6) : Vector2.zero;
+        }
+
+        /// <summary>
+        /// Se quema: la carta se oscurece de abajo hacia arriba con una línea de fuego que parpadea,
+        /// suelta brasas y se apaga. Todo en pasos de píxel entero.
+        /// </summary>
+        public IEnumerator Quemar(float retraso)
+        {
+            if (retraso > 0) yield return new WaitForSeconds(retraso);
+            arrastrando = presentando = inspeccionada = false;
+            Capa(OrdenArrastre);
+            if (marca != null) marca.gameObject.SetActive(false);
+            var tam = visual.rect.size;
+            RectTransform Capa_(string n, Color c)
+            {
+                var go = new GameObject(n, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                go.layer = gameObject.layer;
+                var r = (RectTransform)go.transform;
+                r.SetParent(visual, false);
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0f);
+                r.anchoredPosition = new Vector2(0, -tam.y / 2);
+                var img = go.GetComponent<UnityEngine.UI.Image>();
+                img.color = c; img.raycastTarget = false;
+                return r;
+            }
+            var carbon = Capa_("Carbon", new Color(PaletaUI.Tinta.r, PaletaUI.Tinta.g, PaletaUI.Tinta.b, 0.92f));
+            var llama = Capa_("Llama", PaletaUI.Oro);
+            var brasas = new List<RectTransform>();
+            Color[] fuego = { PaletaUI.Oro, new Color32(0xF5, 0x89, 0x2E, 255), PaletaUI.Rojo };
+            const float dur = 0.6f;
+            float alto = 0;
+            for (float t = 0; t < dur; t += Time.deltaTime)
+            {
+                float k = t / dur;
+                alto = Mathf.Round(tam.y * k / 2) * 2;
+                carbon.sizeDelta = new Vector2(tam.x, alto);
+                llama.sizeDelta = new Vector2(tam.x, 3);
+                llama.anchoredPosition = new Vector2(0, -tam.y / 2 + alto);
+                llama.GetComponent<UnityEngine.UI.Image>().color = fuego[Mathf.FloorToInt(t * 20) % fuego.Length];
+                if (Random.value < 0.5f)
+                {
+                    var b = Capa_("Brasa", fuego[Random.Range(0, fuego.Length)]);
+                    b.sizeDelta = new Vector2(2, 2);
+                    b.anchoredPosition = new Vector2(Mathf.Round(Random.Range(-tam.x / 2, tam.x / 2)), -tam.y / 2 + alto);
+                    brasas.Add(b);
+                }
+                foreach (var b in brasas) if (b != null) b.anchoredPosition += new Vector2(0, 1);
+                desplazamiento += new Vector2(Mathf.Round(Random.Range(-1f, 1f)), 0);
+                yield return null;
+            }
+            for (float t = 0; t < 0.25f; t += Time.deltaTime)
+            {
+                if (grupo != null) grupo.alpha = Mathf.Round((1 - t / 0.25f) * 4) / 4;
+                foreach (var b in brasas) if (b != null) b.anchoredPosition += new Vector2(0, 2);
+                yield return null;
+            }
+            Destroy(gameObject);
+        }
+
         public IEnumerator Descartar(Vector3 hacia, float retraso)
         {
             if (retraso > 0) yield return new WaitForSeconds(retraso);

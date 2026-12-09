@@ -220,6 +220,7 @@ namespace RiftDeck.UI
 
         IEnumerator Destello(RectTransform sobre)
         {
+            SonidoRift.Efecto("aumento");
             destello.rectTransform.position = sobre.position;
             destello.enabled = true;
             foreach (var cuadro in cuadrosDestello)

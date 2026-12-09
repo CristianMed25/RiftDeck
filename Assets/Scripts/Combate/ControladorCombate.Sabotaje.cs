@@ -18,7 +18,7 @@ namespace RiftDeck.Combate
     public partial class ControladorCombate
     {
         public const int MaxBocaAbajo = 2;
-        const int SabotajesEnMazo = 3;
+        const int SabotajesEnMazo = 5;
 
         [Header("Sabotaje (Fase 11)")]
         [SerializeField] CartaSO[] cartasSabotaje;
@@ -69,8 +69,79 @@ namespace RiftDeck.Combate
             if (Rival.Terminado) return "El rival ya terminó su piso";
             if (e.colocoEsteTurno) return "Solo 1 sabotaje por turno";
             if (ColocadosPor(Rival, e.jugador) >= MaxBocaAbajo) return $"Máximo {MaxBocaAbajo} boca abajo";
-            if (CostoDe(v) > e.mana.Reserva) return "Se paga con la reserva";
+            if (CostoSabotaje(e, v) > e.mana.Reserva) return "Se paga con la reserva";
+            if (v.Carta.sabotaje == TipoSabotaje.CargaSecreta && Guardadas(Rival).childCount == 0) return "El rival no tiene cartas guardadas";
             return null;
+        }
+
+        /// <summary>Los tríos de arcanos de sabotaje abaratan los sabotajes (nunca bajan de 0).</summary>
+        int CostoSabotaje(Enfrentamiento e, CardView v) => Mathf.Max(0, CostoDe(v) - e.descuentoSabotaje);
+
+        /// <summary>Carga secreta: se esconde en una carta al azar de la mano guardada del rival.</summary>
+        string EsconderCarga(Enfrentamiento rival, System.Random azar)
+        {
+            var cartas = new List<CardView>();
+            foreach (Transform t in Guardadas(rival))
+                if (t.TryGetComponent<CardView>(out var v) && v.Carta != null && v.Carta.EsAtaque && string.IsNullOrEmpty(v.cargaSecreta)) cartas.Add(v);
+            if (cartas.Count == 0) return null;
+            var elegida = cartas[azar.Next(cartas.Count)];
+            string[] tipos = { "cura", "barrera", "limpia" };
+            elegida.cargaSecreta = tipos[azar.Next(tipos.Length)];
+            return elegida.cargaSecreta;
+        }
+
+        static string TextoCarga(string c) => c == "cura" ? "cura a su bicho" : c == "barrera" ? "le da una Barrera" : "le limpia los debuffs";
+
+        /// <summary>Al jugar una carta con carga: no daña, y la carga ayuda al bicho.</summary>
+        IEnumerator DispararCargas(Enfrentamiento e, List<CardView> zona, List<CartaDano> cartas)
+        {
+            foreach (var v in zona)
+            {
+                if (v == null || string.IsNullOrEmpty(v.cargaSecreta)) continue;
+                string carga = v.cargaSecreta;
+                v.cargaSecreta = null;
+                cartas.RemoveAll(d => ReferenceEquals(d.origen, v));
+                Sonar("sabotaje");
+                if (panelEnemigo != null) panelEnemigo.Texto("¡CARGA SECRETA!", PaletaUI.Rosa);
+                yield return new WaitForSeconds(0.4f);
+                switch (carga)
+                {
+                    case "cura":
+                    {
+                        int antes = e.vidaEnemigo;
+                        e.vidaEnemigo = Mathf.Min(e.enemigo.vida, e.vidaEnemigo + Mathf.Max(5, v.Carta.valorBase * 2));
+                        if (panelEnemigo != null) yield return panelEnemigo.Curar(e.vidaEnemigo - antes, antes, e.vidaEnemigo, e.enemigo.vida);
+                        break;
+                    }
+                    case "barrera": yield return Poner(e, "barrera"); break;
+                    default:
+                        e.estados.RemoveAll(x => x.datos != null && !x.datos.esBuff && !x.datos.enCartas);
+                        if (panelEnemigo != null) { panelEnemigo.MostrarEstados(e.estados); panelEnemigo.Texto("¡SE LIMPIA!", PaletaUI.Menta); }
+                        yield return new WaitForSeconds(0.5f);
+                        break;
+                }
+                MostrarAviso($"{v.Carta.nombreCarta} llevaba una carga: {TextoCarga(carga)}");
+                Refrescar();
+            }
+        }
+
+        /// <summary>Arcano de sabotaje: pone gratis un sabotaje al azar boca abajo en el lado del rival.</summary>
+        IEnumerator SabotajeGratis(Enfrentamiento e)
+        {
+            var rival = Rival;
+            if (rival.Terminado || cartasSabotaje == null || cartasSabotaje.Length == 0) yield break;
+            var l = new List<CartaSO>(cartasSabotaje);
+            l.RemoveAll(c => c == null || c.sabotaje == TipoSabotaje.CeboElemental);
+            if (l.Count == 0) yield break;
+            var carta = l[e.azar.Next(l.Count)];
+            if (carta.sabotaje == TipoSabotaje.CargaSecreta)
+            {
+                var c = EsconderCarga(rival, e.azar);
+                if (c == null) yield break;
+            }
+            else rival.sabotajes.Add(new SabotajeColocado { carta = carta, puestoPor = e.jugador });
+            Sonar("sabotaje");
+            yield return Aviso($"{carta.nombreCarta} boca abajo en el lado de {Ajustes.NombreCorto(rival.jugador)}", "¡ARCANO DE SABOTAJE!", PaletaUI.Rosa, null, 16);
         }
 
         IEnumerator ColocarSabotaje(CardView vista)
@@ -97,18 +168,24 @@ namespace RiftDeck.Combate
                 elemento = Nucleo[k];
             }
 
-            e.mana.PagarConReserva(CostoDe(vista));
+            e.mana.PagarConReserva(CostoSabotaje(e, vista));
             e.colocoEsteTurno = true;
-            Rival.sabotajes.Add(new SabotajeColocado { carta = carta, puestoPor = e.jugador, elemento = elemento });
+            Sonar("sabotaje");
+            string carga = null;
+            if (carta.sabotaje == TipoSabotaje.CargaSecreta) carga = EsconderCarga(Rival, e.azar);
+            else Rival.sabotajes.Add(new SabotajeColocado { carta = carta, puestoPor = e.jugador, elemento = elemento });
             marcadas.Remove(vista);
             e.descarte.Add(carta);
             manoCartas.Descartar(vista);
             if (p != null)
             {
                 int ok = 0;
-                yield return p.Mostrar("SABOTAJE COLOCADO", $"Boca abajo en el lado de {Ajustes.NombreCorto(Rival.jugador)}",
-                    $"{carta.nombreCarta}{(elemento != null ? " (" + catalogo.Nombre(elemento) + ")" : "")}\n{carta.descripcion}\n\n" +
-                    $"{Ajustes.NombreCorto(Rival.jugador)} verá que tiene {Rival.sabotajes.Count} boca abajo, pero no cuál.",
+                string pie = carga != null
+                    ? $"Escondida en una carta de {Ajustes.NombreCorto(Rival.jugador)}: si la juega, {TextoCarga(carga)}. No sabrá cuál es."
+                    : $"{Ajustes.NombreCorto(Rival.jugador)} verá que tiene {Rival.sabotajes.Count} boca abajo, pero no cuál.";
+                yield return p.Mostrar(carga != null ? "CARGA ESCONDIDA" : "SABOTAJE COLOCADO",
+                    carga != null ? "En la mano del rival" : $"Boca abajo en el lado de {Ajustes.NombreCorto(Rival.jugador)}",
+                    $"{carta.nombreCarta}{(elemento != null ? " (" + catalogo.Nombre(elemento) + ")" : "")}\n{carta.descripcion}\n\n" + pie,
                     mazoInicializador.Crear(carta), new List<(string, Color)> { ("Listo", PaletaUI.Oro) }, i => ok = i);
             }
             ocupado = false;
@@ -119,7 +196,12 @@ namespace RiftDeck.Combate
         {
             switch (s.carta.sabotaje)
             {
-                case TipoSabotaje.Niebla: return cond == CondicionSabotaje.EmpiezaTurno;
+                case TipoSabotaje.Niebla:
+                case TipoSabotaje.Saqueo:
+                case TipoSabotaje.ManoCorta:
+                case TipoSabotaje.Inflacion:
+                case TipoSabotaje.Avalancha:
+                    return cond == CondicionSabotaje.EmpiezaTurno;
                 case TipoSabotaje.Rompecadenas: return cond == CondicionSabotaje.TresEslabones;
                 case TipoSabotaje.Impuesto: return cond == CondicionSabotaje.GastaReserva;
                 case TipoSabotaje.Panico: return cond == CondicionSabotaje.PasaSinJugar;
@@ -226,6 +308,41 @@ namespace RiftDeck.Combate
                     // adaptación sin Tensión: su próximo turno empieza con 1 de maná menos
                     e.mana.Penalizacion = 1;
                     if (panelEnemigo != null) panelEnemigo.Texto("PÁNICO: -1 MANÁ", PaletaUI.Rosa);
+                    break;
+                case TipoSabotaje.Saqueo:
+                {
+                    var mano = manoCartas.CartasEnMano();
+                    var quemar = new List<CardView>();
+                    for (int i = 0; i < Mathf.Max(1, s.carta.cantidad) && mano.Count > 0; i++)
+                    {
+                        var v = mano[e.azar.Next(mano.Count)];
+                        mano.Remove(v); quemar.Add(v);
+                    }
+                    if (quemar.Count > 0) QuemarCartas(e, quemar);
+                    if (panelEnemigo != null) panelEnemigo.Texto($"SAQUEO: -{quemar.Count} CARTAS", PaletaUI.Rosa);
+                    break;
+                }
+                case TipoSabotaje.ManoCorta:
+                    e.capacidadMenos = Mathf.Max(1, s.carta.cantidad);
+                    if (panelEnemigo != null) panelEnemigo.Texto($"MANO CORTA: MÁX. {CapacidadDe(e)}", PaletaUI.Rosa);
+                    RevisarDesborde(e);
+                    break;
+                case TipoSabotaje.Inflacion:
+                {
+                    var d = EstadoPorId("inflacion");
+                    var mano = manoCartas.CartasEnMano().FindAll(v => v.Carta != null && v.Carta.categoria != CategoriaCarta.Sabotaje);
+                    for (int i = 0; i < Mathf.Max(1, s.carta.cantidad) && mano.Count > 0 && d != null; i++)
+                    {
+                        var v = mano[e.azar.Next(mano.Count)];
+                        mano.Remove(v);
+                        StartCoroutine(v.RecibirEstado(d, panelEnemigo != null ? panelEnemigo.EfectoDebuff : null));
+                    }
+                    if (panelEnemigo != null) panelEnemigo.Texto("INFLACIÓN: +1 DE COSTO", PaletaUI.Rosa);
+                    break;
+                }
+                case TipoSabotaje.Avalancha:
+                    if (panelEnemigo != null) panelEnemigo.Texto($"AVALANCHA: +{Mathf.Max(1, s.carta.cantidad)} CARTAS", PaletaUI.Rosa);
+                    Robar(e, Mathf.Max(1, s.carta.cantidad));
                     break;
             }
             yield return new WaitForSeconds(0.6f);

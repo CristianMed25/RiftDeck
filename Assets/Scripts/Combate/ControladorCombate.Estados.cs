@@ -238,6 +238,7 @@ namespace RiftDeck.Combate
 
         IEnumerator TurnoEnemigo(Enfrentamiento e)
         {
+            Sonar("enemigo");
             // daño por turno: % de la vida máxima × D (C7); nunca mata
             foreach (var (id, pct, tipo, color, efecto) in new[]
             {

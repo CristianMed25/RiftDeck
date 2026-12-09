@@ -22,9 +22,12 @@ MonoBehaviour:
   categoria: 0
   sabotaje: 0
   respuesta: 0
-  descripcion: Explosivo directo + Rayo.
+  utilidad: 0
+  cantidad: 0
+  descripcion: Explosivo directo + Rayo. Para jugarlo quemas 3 cartas de tu mano.
   spriteIlustracion: {fileID: 21300000, guid: 3b8056650a4e2574684d95e13f0d1041, type: 3}
   disparos: 1
   compuestos:
   - fuego__hielo
   especial: prohibido
+  quemarAlJugar: 3

@@ -176,7 +176,7 @@ namespace RiftDeck.Combate
             foreach (var c in mazoInicializador.Catalogo)
             {
                 if (c == null) continue;
-                int copias = c.EsAtaque ? 2 : 1;
+                int copias = 1; // mazo unificado: una de cada tipo y costo (y las de utilidad)
                 for (int i = 0; i < copias; i++) e.mazo.Add(c);
             }
             e.Barajar(e.mazo);
@@ -207,6 +207,10 @@ namespace RiftDeck.Combate
                 e.puntosPiso = 0;
                 e.descarte.AddRange(e.retenidas);
                 e.retenidas.Clear();
+                // las quemadas vuelven al mazo en el piso nuevo; la Penitencia se va con el Caballero
+                e.descarte.AddRange(e.agotadas);
+                e.agotadas.Clear();
+                foreach (Transform t in Guardadas(e)) if (t.TryGetComponent<CardView>(out var vg)) vg.LimpiarEstados();
             }
 
             // empieza J1 en cada piso
@@ -244,6 +248,7 @@ namespace RiftDeck.Combate
         IEnumerator EmpezarTurno(Enfrentamiento e)
         {
             ocupado = true;
+            Sonar("turno", 0.02f);
             e.turno++;
             e.mana.EmpezarTurno(e.turno);
             e.jugoEsteTurno = e.bonoCadenaDado = false;
@@ -264,33 +269,27 @@ namespace RiftDeck.Combate
             Refrescar();
         }
 
+        /// <summary>
+        /// Vuelve la mano guardada y roba: al menos 3 (4 con Mano grande, más si le metieron una
+        /// Avalancha) o hasta tener 5. Si se desborda, se queman las más viejas.
+        /// </summary>
         void RobarMano(Enfrentamiento e)
         {
             manoCartas.DescartarMano();
             marcadas.Clear();
+            RecuperarMano(e);
             var penitencia = e.enemigo != null ? e.enemigo.estadoCartas : null;
-            // las marcadas por Penitencia vuelven primero
-            foreach (var c in e.retenidas)
-            {
-                if (c == null) continue;
-                var v = mazoInicializador.Crear(c);
-                if (penitencia != null) { v.PonerEstado(penitencia); marcadas.Add(v); }
-                manoCartas.Agregar(v);
-            }
-            e.retenidas.Clear();
-            int faltan = Mathf.Max(0, TamanoManoDe(e) - manoCartas.CartasEnMano().Count);
-            for (int i = 0; i < faltan; i++)
-            {
-                var c = e.Robar();
-                if (c == null) break;
-                manoCartas.Agregar(VistaRobada(e, c));
-            }
-            AgregarPersistentes(e);
-            mazoInicializador.MostrarMazo(e.mazo.Count + e.descarte.Count > 0);
+            if (penitencia != null)
+                foreach (var v in manoCartas.CartasEnMano()) foreach (var x in v.Estados) if (x == penitencia) marcadas.Add(v);
+            int tengo = manoCartas.CartasEnMano().Count;
+            int robo = Mathf.Max(RoboPorTurno + (TamanoManoDe(e) - tamanoMano) + e.robarExtra, ManoInicial - tengo);
+            e.robarExtra = 0;
+            Robar(e, robo);
         }
 
         public void SaltarTurno()
         {
+            if (Seleccionando) CancelarSeleccion();
             if (ocupado || partida == null || partida.PartidaTerminada) return;
             StartCoroutine(Pasar());
         }
@@ -300,16 +299,10 @@ namespace RiftDeck.Combate
             ocupado = true;
             manoCartas.Cancelar();
             var e = Actual;
-            foreach (var c in manoCartas.CartasEnZona()) manoCartas.MoverAMano(c);
-            // lo que no se jugó se descarta, salvo las marcadas por Penitencia
-            foreach (var v in manoCartas.CartasEnMano())
-            {
-                if (v.Carta == null || Generada(v)) continue;
-                if (marcadas.Contains(v)) e.retenidas.Add(v.Carta);
-                else e.descarte.Add(v.Carta);
-            }
-            manoCartas.DescartarMano();
+            // lo que no se jugó se guarda para el próximo turno (mano persistente)
+            GuardarMano(e);
             marcadas.Clear();
+            e.capacidadMenos = 0;
             Refrescar();
 
             if (!e.jugoEsteTurno) { SumarTodoONada(e); yield return RevisarSabotajes(e, CondicionSabotaje.PasaSinJugar, null); }
@@ -372,6 +365,7 @@ namespace RiftDeck.Combate
 
         void AlElegirCarta(CardView vista)
         {
+            if (Seleccionando && !ocupado && vista != null) { TocarEnSeleccion(vista); return; }
             if (ocupado || vista == null || vista.Carta == null || manoCartas.EnZona(vista)) return;
             var e = Actual;
             var carta = vista.Carta;
@@ -390,6 +384,7 @@ namespace RiftDeck.Combate
             }
             var noEntra = NoEntraEnZona(vista, e);
             if (noEntra != null) { MostrarAviso(noEntra); return; }
+            if (carta.categoria == CategoriaCarta.Utilidad) { StartCoroutine(JugarUtilidad(vista)); return; }
             if (carta.velocidad == Velocidad.Rafaga && !Generada(vista)) { StartCoroutine(JugarRafaga(vista)); return; }
             manoCartas.MoverAZona(vista);
             Refrescar();
@@ -440,12 +435,23 @@ namespace RiftDeck.Combate
 
         public void AlJugar()
         {
+            if (Seleccionando) { CancelarSeleccion(); return; }
             if (ocupado || partida == null || partida.PartidaTerminada) return;
             var zona = manoCartas.CartasEnZona();
             if (zona.Count == 0) { MostrarAviso("¡Pon al menos una carta en la zona!"); return; }
             if (CostoZona() > Actual.mana.Disponible) { MostrarAviso("¡No te alcanza el maná!"); return; }
             var noJuega = NoSePuedeJugar(Actual);
             if (noJuega != null) { MostrarAviso(noJuega); return; }
+            int quemar = QuemarParaJugar(zona);
+            if (quemar > 0)
+            {
+                EmpezarSeleccion(quemar, "Para jugarla quema", zona, l =>
+                {
+                    QuemarCartas(Actual, l);
+                    StartCoroutine(Jugar(zona));
+                });
+                return;
+            }
             StartCoroutine(Jugar(zona));
         }
 
@@ -462,6 +468,7 @@ namespace RiftDeck.Combate
 
             bool todaLaMano = manoCartas.CartasEnMano().Count == 0;
             var cartas = ZonaADano(zona, e, true);
+            yield return DispararCargas(e, zona, cartas);
             yield return AntesDeGolpes(e, zona);
             yield return Resolver(e, cartas, zona);
             if (todaLaMano) SumarTodoONada(e);
@@ -492,6 +499,7 @@ namespace RiftDeck.Combate
             var lista = new List<CardView> { vista };
             var rafaga = new List<CartaDano>();
             AgregarDisparos(rafaga, vista, TiraCritico(e));
+            yield return DispararCargas(e, lista, rafaga);
             yield return Resolver(e, rafaga, lista);
             marcadas.Remove(vista);
             e.descarte.Add(vista.Carta);
@@ -636,9 +644,7 @@ namespace RiftDeck.Combate
             yield return Aviso($"+{BonoMatar[nivel]} por matarlo · +{sobrantes * BonoPorTurnoSobrante} por {sobrantes} turnos sobrantes",
                 "¡DERROTADO!", PaletaUI.Menta, null, 24);
             // ya no juega más en este piso: pasa directo
-            manoCartas.DescartarMano();
-            foreach (var c in e.retenidas) e.descarte.Add(c);
-            e.retenidas.Clear();
+            GuardarMano(e);
             e.mana.TerminarTurno();
             yield return SiguienteTurno();
         }
@@ -668,7 +674,8 @@ namespace RiftDeck.Combate
                 var hud = j == 1 ? hudJugador1 : hudJugador2;
                 if (hud == null) continue;
                 string bicho = p.muerto ? "bicho muerto" : p.noqueado ? "noqueado" : $"bicho {Mathf.Max(0, p.vidaEnemigo)}/{p.enemigo?.vida}";
-                string boca = (p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "") + EstadoPrismaticos(p);
+                int enMano = p == e ? manoCartas.CartasEnMano().Count + manoCartas.CartasEnZona().Count : Guardadas(p).childCount;
+                string boca = $" · mano {enMano}/{CapacidadDe(p)}" + (p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "") + EstadoPrismaticos(p);
                 hud.Mostrar(j, p.vida, Enfrentamiento.VidaJugador, partida.ObtenerPuntosTotales(j), j == Activo, bicho + boca);
                 hud.MostrarAumentos(p.aumentos);
             }
@@ -705,6 +712,7 @@ namespace RiftDeck.Combate
             if (c.Carta.categoria == CategoriaCarta.Sabotaje) return PuedeColocar(e, c) == null;
             if (c.Carta.categoria == CategoriaCarta.Respuesta) return c.Carta.respuesta == TipoRespuesta.Prevision && CostoDe(c) <= disponible;
             if (c.Datos.Es(DatosCarta.Arsenal) && e.arsenal.Count < ArmasParaArsenal) return false;
+            if (c.Carta.categoria == CategoriaCarta.Utilidad) return CostoDe(c) <= disponible;
             return CostoDe(c) <= disponible;
         }
 
@@ -712,6 +720,7 @@ namespace RiftDeck.Combate
         void MostrarVistaPrevia(Enfrentamiento e)
         {
             if (textoAviso == null || avisoEnCurso != null) return;
+            if (Seleccionando) { AvisoSeleccion(); return; }
             var zona = manoCartas.CartasEnZona();
             var cartas = ZonaADano(zona, e, false);
             if (cartas.Count == 0 || e.enemigo == null) { textoAviso.gameObject.SetActive(false); return; }
@@ -734,6 +743,8 @@ namespace RiftDeck.Combate
             var c = v.Carta;
             if (c == null) return "";
             if (Generada(v)) return DescribirGenerada(v, Actual);
+            if (c.categoria == CategoriaCarta.Utilidad)
+                return $"UTILIDAD · cuesta {CostoDe(v)}\n{c.descripcion}";
             if (!c.EsAtaque)
                 return $"{(c.categoria == CategoriaCarta.Sabotaje ? "SABOTAJE" : "RESPUESTA")} · {NombreVelocidad(c.velocidad)}\n{c.descripcion}" +
                        (c.categoria == CategoriaCarta.Sabotaje ? $"\nSe paga con {CostoDe(v)} de reserva." : "");
@@ -750,6 +761,7 @@ namespace RiftDeck.Combate
                 texto += $"\nContra {e.enemigo.nombre}: {que}";
             }
             if (!string.IsNullOrEmpty(c.descripcion)) texto += "\n" + c.descripcion;
+            if (c.quemarAlJugar > 0) texto += $"\nPara jugarla quemas {c.quemarAlJugar} cartas de tu mano (las eliges).";
             return texto;
         }
 
