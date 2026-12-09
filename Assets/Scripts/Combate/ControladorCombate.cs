@@ -253,6 +253,7 @@ namespace RiftDeck.Combate
             if (panelEnemigo != null) panelEnemigo.OcultarResistencias(false);
             RobarMano(e);
             AumentosAlEmpezarTurno(e);
+            PrismaticosAlEmpezarTurno(e);
             Refrescar();
             yield return new WaitForSeconds(0.3f);
             yield return RevisarSabotajes(e, CondicionSabotaje.EmpiezaTurno, null);
@@ -268,6 +269,7 @@ namespace RiftDeck.Combate
             // las marcadas por Penitencia vuelven primero
             foreach (var c in e.retenidas)
             {
+                if (c == null) continue;
                 var v = mazoInicializador.Crear(c);
                 if (penitencia != null) { v.PonerEstado(penitencia); marcadas.Add(v); }
                 manoCartas.Agregar(v);
@@ -278,8 +280,9 @@ namespace RiftDeck.Combate
             {
                 var c = e.Robar();
                 if (c == null) break;
-                manoCartas.Agregar(mazoInicializador.Crear(c));
+                manoCartas.Agregar(VistaRobada(e, c));
             }
+            AgregarPersistentes(e);
             mazoInicializador.MostrarMazo(e.mazo.Count + e.descarte.Count > 0);
         }
 
@@ -298,7 +301,7 @@ namespace RiftDeck.Combate
             // lo que no se jugó se descarta, salvo las marcadas por Penitencia
             foreach (var v in manoCartas.CartasEnMano())
             {
-                if (v.Carta == null) continue;
+                if (v.Carta == null || Generada(v)) continue;
                 if (marcadas.Contains(v)) e.retenidas.Add(v.Carta);
                 else e.descarte.Add(v.Carta);
             }
@@ -381,7 +384,9 @@ namespace RiftDeck.Combate
                 MostrarAviso("¡No te alcanza el maná!");
                 return;
             }
-            if (carta.velocidad == Velocidad.Rafaga) { StartCoroutine(JugarRafaga(vista)); return; }
+            var noEntra = NoEntraEnZona(vista, e);
+            if (noEntra != null) { MostrarAviso(noEntra); return; }
+            if (carta.velocidad == Velocidad.Rafaga && !Generada(vista)) { StartCoroutine(JugarRafaga(vista)); return; }
             manoCartas.MoverAZona(vista);
             Refrescar();
         }
@@ -421,8 +426,11 @@ namespace RiftDeck.Combate
         {
             var l = new List<CartaDano>();
             foreach (var v in zona)
-                if (v != null && v.Carta != null && v.Carta.EsAtaque)
+                if (v != null && v.Carta != null && v.Carta.EsAtaque && !Generada(v))
                     AgregarDisparos(l, v, tirarCriticos && TiraCritico(e));
+            AgregarEspeciales(l, zona, e);
+            if (tirarCriticos && l.Count > 0 && l.Exists(d => d.origen is CardView cv && Generada(cv)) && TiraCritico(e))
+                foreach (var d in l) if (d.origen is CardView cv && Generada(cv)) d.critico = true;
             return l;
         }
 
@@ -432,6 +440,8 @@ namespace RiftDeck.Combate
             var zona = manoCartas.CartasEnZona();
             if (zona.Count == 0) { MostrarAviso("¡Pon al menos una carta en la zona!"); return; }
             if (CostoZona() > Actual.mana.Disponible) { MostrarAviso("¡No te alcanza el maná!"); return; }
+            var noJuega = NoSePuedeJugar(Actual);
+            if (noJuega != null) { MostrarAviso(noJuega); return; }
             StartCoroutine(Jugar(zona));
         }
 
@@ -448,8 +458,10 @@ namespace RiftDeck.Combate
 
             bool todaLaMano = manoCartas.CartasEnMano().Count == 0;
             var cartas = ZonaADano(zona, e, true);
+            yield return AntesDeGolpes(e, zona);
             yield return Resolver(e, cartas, zona);
             if (todaLaMano) SumarTodoONada(e);
+            yield return DespuesDeJugar(e, zona);
 
             // las jugadas van al descarte (las de Penitencia dejan de estar marcadas)
             foreach (var v in zona)
@@ -457,7 +469,7 @@ namespace RiftDeck.Combate
                 if (v == null) continue;
                 marcadas.Remove(v);
                 // los hechizos prohibidos se gastan; el resto vuelve al ciclo del mazo
-                if (v.Carta != null && v.Carta.especial != "prohibido") e.descarte.Add(v.Carta);
+                if (v.Carta != null && v.Carta.especial != "prohibido" && !Generada(v)) e.descarte.Add(v.Carta);
             }
             manoCartas.DescartarZona();
             yield return DespuesDeGolpes(e);
@@ -606,6 +618,7 @@ namespace RiftDeck.Combate
             int nivel = Mathf.Clamp((int)e.enemigo.nivel, 0, BonoMatar.Length - 1);
             int sobrantes = Mathf.Max(0, e.enemigo.limiteTurnos - e.turno);
             SumarPuntos(e, BonoMatar[nivel] + sobrantes * BonoPorTurnoSobrante, null);
+            PremioArma(e);
             if (panelEnemigo != null) yield return panelEnemigo.Morir();
             yield return Aviso($"+{BonoMatar[nivel]} por matarlo · +{sobrantes * BonoPorTurnoSobrante} por {sobrantes} turnos sobrantes",
                 "¡DERROTADO!", PaletaUI.Menta, null, 24);
@@ -642,7 +655,7 @@ namespace RiftDeck.Combate
                 var hud = j == 1 ? hudJugador1 : hudJugador2;
                 if (hud == null) continue;
                 string bicho = p.muerto ? "bicho muerto" : p.noqueado ? "noqueado" : $"bicho {Mathf.Max(0, p.vidaEnemigo)}/{p.enemigo?.vida}";
-                string boca = p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "";
+                string boca = (p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "") + EstadoPrismaticos(p);
                 hud.Mostrar(j, p.vida, Enfrentamiento.VidaJugador, partida.ObtenerPuntosTotales(j), j == Activo, bicho + boca);
                 hud.MostrarAumentos(p.aumentos);
             }
@@ -677,6 +690,7 @@ namespace RiftDeck.Combate
             if (c.Carta == null) return false;
             if (c.Carta.categoria == CategoriaCarta.Sabotaje) return PuedeColocar(e, c) == null;
             if (c.Carta.categoria == CategoriaCarta.Respuesta) return c.Carta.respuesta == TipoRespuesta.Prevision && CostoDe(c) <= disponible;
+            if (c.Datos.Es(DatosCarta.Arsenal) && e.arsenal.Count < ArmasParaArsenal) return false;
             return CostoDe(c) <= disponible;
         }
 
@@ -696,7 +710,8 @@ namespace RiftDeck.Combate
                 else partes.Add((g.compuesto != null ? catalogo.Nombre(g.compuesto) + " " : "") + (g.inmune ? "INMUNE" : g.bloqueado ? "bloq." : g.valor.ToString()));
             }
             textoAviso.gameObject.SetActive(true);
-            textoAviso.text = (absorbe ? "¡ABSORBE! " : "") + string.Join(" → ", partes) + $" = {r.Total}";
+            var poker = VistaPoker(zona);
+            textoAviso.text = (poker != null ? poker + ": " : "") + (absorbe ? "¡ABSORBE! " : "") + string.Join(" → ", partes) + $" = {r.Total}";
             textoAviso.color = absorbe ? PaletaUI.Rosa : PaletaUI.Oro;
         }
 
@@ -704,6 +719,7 @@ namespace RiftDeck.Combate
         {
             var c = v.Carta;
             if (c == null) return "";
+            if (Generada(v)) return DescribirGenerada(v, Actual);
             if (!c.EsAtaque)
                 return $"{(c.categoria == CategoriaCarta.Sabotaje ? "SABOTAJE" : "RESPUESTA")} · {NombreVelocidad(c.velocidad)}\n{c.descripcion}" +
                        (c.categoria == CategoriaCarta.Sabotaje ? $"\nSe paga con {CostoDe(v)} de reserva." : "");

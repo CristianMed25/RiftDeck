@@ -40,6 +40,7 @@ namespace RiftDeck.Combate
             if (e.Aumento("filo")) j.campos += FiloPct;
             if (e.Aumento("todo")) j.campos += TodoONadaPct * e.todoONada;
             if (e.Aumento("especialista")) j.contraDebil = EspecialistaPct;
+            SumarArcanos(e, j);
             return j;
         }
 

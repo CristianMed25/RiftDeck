@@ -42,6 +42,13 @@ namespace RiftDeck.Combate
         public int todoONada;
         public float probProhibido = 0.125f;
         public bool Aumento(string id) => aumentos.Exists(a => a != null && a.id == id);
+        /// <summary>Arcanos guardados en la mano (índices de Arcanos.asset); vuelven cada turno.</summary>
+        public readonly List<int> arcanos = new List<int>();
+        public int trios, manaArcano;
+        /// <summary>Bono permanente de los tríos por familia (cortante, perforante, impacto, elemental), en %.</summary>
+        public readonly Dictionary<string, double> bonoArcano = new Dictionary<string, double>();
+        /// <summary>Armas jugadas (1 a 6, en el orden de CartasEspeciales.Armas).</summary>
+        public readonly List<int> arsenal = new List<int>();
 
         // Intención (Fase 8): lo que hará el bicho al pasar el turno; se anuncia al empezarlo
         public Intencion intencion;

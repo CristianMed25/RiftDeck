@@ -29,6 +29,7 @@ namespace RiftDeck.Combate
         /// <summary>Cartas con las que se arma el mazo de cada jugador (ControladorCombate).</summary>
         public CartaSO[] Catalogo => catalogoCartas != null && catalogoCartas.Length > 0 ? catalogoCartas : cartasIniciales;
         public TiposDano Tipos => tiposDano;
+        public CardView Prefab => prefabCarta;
 
         /// <summary>Crea la vista de una carta (sin agregarla a la mano).</summary>
         public CardView Crear(CartaSO datos)
