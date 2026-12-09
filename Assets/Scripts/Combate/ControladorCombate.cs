@@ -169,16 +169,21 @@ namespace RiftDeck.Combate
             if (botonSaltarTurno != null) botonSaltarTurno.onClick.RemoveListener(SaltarTurno);
         }
 
-        /// <summary>Mazo inicial: 2 copias de cada carta de ataque del catálogo y 1 de cada especial.</summary>
+        const int TamanoMazo = 40;
+
+        /// <summary>
+        /// Mazo inicial: 40 cartas al azar de todas las cartas base del catálogo (ataque y utilidad).
+        /// La semilla es la de la partida, así que los dos jugadores tienen el mismo mazo y en el
+        /// mismo orden: los diferencia cómo lo usan y qué aumentos eligen.
+        /// </summary>
         void ArmarMazo(Enfrentamiento e)
         {
             e.mazo.Clear();
-            foreach (var c in mazoInicializador.Catalogo)
-            {
-                if (c == null) continue;
-                int copias = 1; // mazo unificado: una de cada tipo y costo (y las de utilidad)
-                for (int i = 0; i < copias; i++) e.mazo.Add(c);
-            }
+            var pool = new List<CartaSO>();
+            foreach (var c in mazoInicializador.Catalogo) if (c != null) pool.Add(c);
+            var rng = new System.Random(ModoPartida.Flujo("mazo_base"));
+            for (int i = pool.Count - 1; i > 0; i--) { int k = rng.Next(i + 1); (pool[i], pool[k]) = (pool[k], pool[i]); }
+            e.mazo.AddRange(pool.GetRange(0, Mathf.Min(TamanoMazo, pool.Count)));
             e.Barajar(e.mazo);
             ArmarMazoSabotaje(e);
         }

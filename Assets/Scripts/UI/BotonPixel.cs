@@ -38,7 +38,6 @@ namespace RiftDeck.UI
         {
             if (!boton.IsInteractable()) return;
             presionado = true;
-            SonidoRift.Efecto("boton");
             StopAllCoroutines();
             transform.localScale = Vector3.one * Hundido;
             if (sombra != null) sombra.effectDistance = distanciaSombra * 0.5f;

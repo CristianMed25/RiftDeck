@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace RiftDeck.UI
 {
@@ -58,6 +60,32 @@ namespace RiftDeck.UI
             musica = gameObject.AddComponent<AudioSource>();
             musica.loop = true;
             musica.playOnAwake = false;
+        }
+
+        readonly List<RaycastResult> tocados = new List<RaycastResult>();
+
+        /// <summary>Clic en cualquier botón, pestaña, interruptor o slider de la UI: "boton".</summary>
+        void Update()
+        {
+            if (!PresionoEsteCuadro(out var pos) || EventSystem.current == null) return;
+            var datos = new PointerEventData(EventSystem.current) { position = pos };
+            tocados.Clear();
+            EventSystem.current.RaycastAll(datos, tocados);
+            if (tocados.Count == 0) return;
+            var sel = tocados[0].gameObject.GetComponentInParent<Selectable>();
+            if (sel != null && sel.IsInteractable()) Efecto("boton", 0.1f, 0.8f);
+        }
+
+        static bool PresionoEsteCuadro(out Vector2 pos)
+        {
+#if ENABLE_INPUT_SYSTEM
+            var p = UnityEngine.InputSystem.Pointer.current;
+            pos = p != null ? p.position.ReadValue() : Vector2.zero;
+            return p != null && p.press.wasPressedThisFrame;
+#else
+            pos = Input.mousePosition;
+            return Input.GetMouseButtonDown(0);
+#endif
         }
 
         void MusicaDeEscena(string escena) => Musica(escena == "Combate" ? "combate" : "menu");
