@@ -135,6 +135,44 @@ namespace RiftDeck.Combate
         /// Turno del bicho contra el jugador que acaba de pasar: daño por turno (no mata), los
         /// estados se gastan y después ataca (o el Caballero se protege).
         /// </summary>
+        const float CuraPatron = 0.10f;
+
+        /// <summary>
+        /// Elige y anuncia lo que hará el bicho al pasar este turno (Fase 8). El patrón sale de
+        /// DatosEnemigo.habilidad: "bloqueo" (Caballero, 50 % se protege), "fuerte" (cada 3.er turno
+        /// pega doble), "endurece" (cada 3.er turno gana Barrera) y "cura" (cada 3.er turno se cura 10 %).
+        /// </summary>
+        void DecidirIntencion(Enfrentamiento e)
+        {
+            int golpe = e.enemigo.ataque + (e.turno - 1) / 3;
+            bool tercero = e.turno % 3 == 0;
+            e.intencion = Intencion.Atacar;
+            e.intencionValor = golpe;
+            switch (e.enemigo.habilidad)
+            {
+                case "bloqueo": if (Tira(e, ProbBloqueo)) e.intencion = Intencion.Protegerse; break;
+                case "fuerte": if (tercero) { e.intencion = Intencion.GolpeFuerte; e.intencionValor = golpe * 2; } break;
+                case "endurece": if (tercero) e.intencion = Intencion.Endurecerse; break;
+                case "cura":
+                    if (tercero) { e.intencion = Intencion.Curarse; e.intencionValor = Mathf.Max(1, Mathf.RoundToInt(e.enemigo.vida * CuraPatron)); }
+                    break;
+            }
+        }
+
+        static (string, Color) TextoIntencion(Enfrentamiento e)
+        {
+            if (e.enemigo == null || e.turno == 0 || e.Terminado) return ("", Color.white);
+            if (e.ocultoPorNiebla) return ("Intención: ???", PaletaUI.Suave);
+            switch (e.intencion)
+            {
+                case Intencion.GolpeFuerte: return ($"Golpe fuerte {e.intencionValor}", PaletaUI.Rojo);
+                case Intencion.Protegerse: return ("Se protegerá", PaletaUI.Azul);
+                case Intencion.Endurecerse: return ("Se endurecerá", PaletaUI.Azul);
+                case Intencion.Curarse: return ($"Se curará {e.intencionValor}", PaletaUI.Menta);
+                default: return ($"Ataca {e.intencionValor}", PaletaUI.Rosa);
+            }
+        }
+
         IEnumerator TurnoEnemigo(Enfrentamiento e)
         {
             // daño por turno: % de la vida máxima × D (C7); nunca mata
@@ -161,14 +199,27 @@ namespace RiftDeck.Combate
             e.estados.RemoveAll(x => x.datos.turnos > 0 && x.turnos <= 0);
             if (panelEnemigo != null) { panelEnemigo.MostrarEstados(e.estados); panelEnemigo.MostrarEscudo(e.Tiene("escudo")); }
 
-            // acción: el Caballero se protege la mitad de las veces; si no, ataca
-            bool bloquea = e.enemigo.habilidad == "bloqueo" && Tira(e, ProbBloqueo);
-            if (bloquea)
+            // acción: la intención anunciada al empezar el turno (Fase 8)
+            switch (e.intencion)
             {
-                if (panelEnemigo != null) panelEnemigo.Actuar("bloqueo");
-                yield return Poner(e, "escudo");
-                yield return new WaitForSeconds(0.5f);
-                yield break;
+                case Intencion.Protegerse:
+                    if (panelEnemigo != null) panelEnemigo.Actuar("bloqueo");
+                    yield return Poner(e, "escudo");
+                    yield return new WaitForSeconds(0.5f);
+                    yield break;
+                case Intencion.Endurecerse:
+                    if (panelEnemigo != null) panelEnemigo.Texto("¡SE ENDURECE!", PaletaUI.Azul);
+                    yield return Poner(e, "barrera");
+                    yield return new WaitForSeconds(0.5f);
+                    yield break;
+                case Intencion.Curarse:
+                {
+                    int antes = e.vidaEnemigo;
+                    e.vidaEnemigo = Mathf.Min(e.enemigo.vida, e.vidaEnemigo + e.intencionValor);
+                    if (panelEnemigo != null) yield return panelEnemigo.Curar(e.vidaEnemigo - antes, antes, e.vidaEnemigo, e.enemigo.vida);
+                    Refrescar();
+                    yield break;
+                }
             }
 
             if (panelEnemigo != null) panelEnemigo.Actuar("ataque");
@@ -182,7 +233,7 @@ namespace RiftDeck.Combate
                 yield return new WaitForSeconds(0.5f);
                 yield break;
             }
-            int golpe = e.enemigo.ataque + (e.turno - 1) / 3;
+            int golpe = e.intencionValor;
             e.vida = Mathf.Max(0, e.vida - golpe);
             if (panelEnemigo != null) panelEnemigo.Texto($"-{golpe} PV a {Ajustes.NombreCorto(e.jugador)}", PaletaUI.Rojo);
             Ajustes.Vibrar();

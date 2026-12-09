@@ -20,7 +20,7 @@ MonoBehaviour:
   limiteTurnos: 8
   espiritu: 0
   absorbe: []
-  habilidad: 
+  habilidad: cura
   levantarse: 0
   curaAlLevantarse: 0.5
   estadoAlLevantarse: {fileID: 0}

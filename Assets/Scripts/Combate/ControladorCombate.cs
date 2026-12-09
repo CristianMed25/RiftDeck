@@ -240,6 +240,7 @@ namespace RiftDeck.Combate
             e.absorbeTemporal.Clear();
             e.ocultoPorNiebla = false;
             e.cadena.Reiniciar();
+            DecidirIntencion(e);
             if (panelEnemigo != null) panelEnemigo.OcultarResistencias(false);
             RobarMano(e);
             Refrescar();
@@ -605,6 +606,8 @@ namespace RiftDeck.Combate
             panelEnemigo.MostrarEstados(e.estados);
             panelEnemigo.MostrarEscudo(e.Tiene("escudo"));
             panelEnemigo.OcultarResistencias(e.ocultoPorNiebla);
+            var (intencion, colorIntencion) = TextoIntencion(e);
+            panelEnemigo.MostrarIntencion(intencion, colorIntencion);
             if (e.muerto) panelEnemigo.Apagar(); else panelEnemigo.Reaparecer();
         }
 
@@ -621,6 +624,7 @@ namespace RiftDeck.Combate
                 string boca = p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "";
                 hud.Mostrar(j, p.vida, Enfrentamiento.VidaJugador, partida.ObtenerPuntosTotales(j), j == Activo, bicho + boca);
             }
+            if (panelEnemigo != null) { var (ti, ci) = TextoIntencion(e); panelEnemigo.MostrarIntencion(ti, ci); }
             int costo = CostoZona();
             if (barraMana != null) barraMana.Mostrar(e.mana.Mana, e.mana.Maximo, e.mana.Reserva, costo);
             if (textoRonda != null) textoRonda.text = $"PISO {piso + 1}/{secuencia.Pisos}";

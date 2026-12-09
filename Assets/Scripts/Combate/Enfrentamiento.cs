@@ -36,6 +36,11 @@ namespace RiftDeck.Combate
         /// <summary>Elementos que absorbe solo este turno (sabotaje Cebo elemental).</summary>
         public readonly List<string> absorbeTemporal = new List<string>();
         public bool ocultoPorNiebla;
+
+        // Intención (Fase 8): lo que hará el bicho al pasar el turno; se anuncia al empezarlo
+        public Intencion intencion;
+        public int intencionValor;
+        public int danoEsteTurno;
         /// <summary>La cuenta paso a paso de la última jugada (para depurar y la vista previa).</summary>
         public string ultimoTexto;
 
@@ -110,6 +115,9 @@ namespace RiftDeck.Combate
     }
 
     /// <summary>Un sabotaje boca abajo: qué carta es, quién lo puso y, para el Cebo, qué elemento.</summary>
+    /// <summary>Lo que el bicho anuncia que hará al terminar el turno del jugador.</summary>
+    public enum Intencion { Atacar, GolpeFuerte, Protegerse, Endurecerse, Curarse }
+
     public sealed class SabotajeColocado
     {
         public CartaSO carta;

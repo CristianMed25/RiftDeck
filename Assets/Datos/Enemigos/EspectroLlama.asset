@@ -21,7 +21,7 @@ MonoBehaviour:
   espiritu: 0
   absorbe:
   - fuego
-  habilidad: 
+  habilidad: fuerte
   levantarse: 0
   curaAlLevantarse: 0.5
   estadoAlLevantarse: {fileID: 0}

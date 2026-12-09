@@ -144,6 +144,24 @@ namespace RiftDeck.UI
             textoVida.text = Mathf.Max(0, actual).ToString("N0", Colombia) + "/" + maxima.ToString("N0", Colombia);
         }
 
+        TMP_Text textoIntencion;
+
+        /// <summary>Intención del bicho (Fase 8): a la derecha de su nivel, en su color.</summary>
+        public void MostrarIntencion(string texto, Color color)
+        {
+            if (nivel == null) return;
+            if (textoIntencion == null)
+            {
+                var go = Instantiate(nivel.gameObject, nivel.transform.parent);
+                go.name = "Intencion";
+                textoIntencion = go.GetComponent<TMP_Text>();
+                textoIntencion.alignment = TextAlignmentOptions.TopRight;
+                textoIntencion.raycastTarget = false;
+            }
+            textoIntencion.text = texto ?? "";
+            textoIntencion.color = color;
+        }
+
         /// <summary>Aviso de que el enemigo anulará el daño del turno.</summary>
         public void MostrarEscudo(bool activo)
         {
