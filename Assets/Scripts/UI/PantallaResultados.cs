@@ -39,7 +39,9 @@ namespace RiftDeck.UI
             int a = 0, b = 0;
             foreach (int p in PuntosJ1) a += p;
             foreach (int p in PuntosJ2) b += p;
-            Estadisticas.RegistrarPartida(a, b);
+            // en Solo no hay a quién ganarle: no cuenta como partida ganada ni perdida
+            if (ModoPartida.Solo) Estadisticas.RegistrarSolo(a);
+            else Estadisticas.RegistrarPartida(a, b);
         }
 
         /// <summary>Otorga una sola vez la segunda recompensa de la partida.</summary>
@@ -113,6 +115,19 @@ namespace RiftDeck.UI
             ganador.text = quien == 0 ? "Nadie se rinde" : "Gana " + Ajustes.Nombre(quien);
             ganador.color = quien == 0 ? PaletaUI.Oro : PaletaUI.DeJugador(quien);
             oro.text = "+" + ResultadoPartida.OroPorPartida;
+
+            if (ModoPartida.Solo && ResultadoPartida.HayPartida)
+            {
+                foreach (var t in titulo) t.text = "¡BIEN HECHO!";
+                ganador.text = $"{Ajustes.Nombre(1)}: {totalJ1.ToString("N0", Colombia)} puntos";
+                ganador.color = PaletaUI.DeJugador(1);
+                nombreJ2.text = "";
+                marcador.text = "";
+                // el lema de la escena es de duelo ("Mismas cartas. Mejores decisiones.")
+                foreach (var t in GetComponentsInChildren<TMP_Text>(true))
+                    if (t.text.StartsWith("Mismas cartas")) t.text = $"Tu récord: {Estadisticas.Record(1).ToString("N0", Colombia)}";
+                foreach (var f in filas) { f.puntosJ2.text = "–"; f.puntosJ2.color = PaletaUI.Suave; f.quien.text = ""; f.puntosJ1.color = PaletaUI.Oro; }
+            }
 
             ActualizarBotonDuplicarOro();
             StartCoroutine(Parpadear());

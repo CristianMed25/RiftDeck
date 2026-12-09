@@ -16,7 +16,7 @@ namespace RiftDeck.Combate
     public partial class ControladorCombate
     {
         public const int MaxMano = 12;
-        const int ManoInicial = 5, RoboPorTurno = 3;
+        const int ManoInicial = 5, RoboPorTurno = 2;
 
         readonly Transform[] guardadas = new Transform[2];
 

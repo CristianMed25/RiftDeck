@@ -105,7 +105,8 @@ namespace RiftDeck.Combate
         {
             if (arcanosMayores == null || e.arcanos.Count >= MaxArcanosEnMano) return;
             var libres = new List<int>();
-            for (int i = 0; i < arcanosMayores.cartas.Count; i++) if (!e.arcanos.Contains(i)) libres.Add(i);
+            for (int i = 0; i < arcanosMayores.cartas.Count; i++)
+                if (!e.arcanos.Contains(i) && !(ModoPartida.Solo && arcanosMayores.cartas[i].familia == FamiliaSabotaje)) libres.Add(i);
             if (libres.Count == 0) return;
             int indice = libres[e.azar.Next(libres.Count)];
             e.arcanos.Add(indice);

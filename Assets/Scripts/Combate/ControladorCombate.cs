@@ -205,6 +205,8 @@ namespace RiftDeck.Combate
                 e.mana.NuevoEnemigo();
                 e.turno = 0;
                 e.muerto = e.sinTurnos = false;
+                // Solo: J2 no juega (su lado queda terminado desde el principio)
+                if (ModoPartida.Solo && e.jugador == 2) e.sinTurnos = true;
                 e.seLevanto = e.penitenciaLanzada = false;
                 e.puntosPiso = 0;
                 e.descarte.AddRange(e.retenidas);
@@ -229,7 +231,8 @@ namespace RiftDeck.Combate
         {
             ocupado = true;
             manoCartas.Activa = false;
-            string a = $"{Ajustes.NombreCorto(1)} {peleas[0].puntosPiso}  ·  {Ajustes.NombreCorto(2)} {peleas[1].puntosPiso}";
+            string a = ModoPartida.Solo ? $"{peleas[0].puntosPiso} puntos"
+                : $"{Ajustes.NombreCorto(1)} {peleas[0].puntosPiso}  ·  {Ajustes.NombreCorto(2)} {peleas[1].puntosPiso}";
             yield return Aviso($"Piso {piso + 1} terminado", a, PaletaUI.Oro, null, 16);
             // la ronda (piso) del GestorPartida avanza cuando los dos terminaron su bicho
             partida.AvanzarRonda();
@@ -347,8 +350,8 @@ namespace RiftDeck.Combate
             }
             else
             {
-                // el rival ya terminó: sigue el mismo jugador
-                yield return Aviso($"{Ajustes.NombreCorto(otro.jugador)} ya terminó", $"TURNO {e.turno + 1}", PaletaUI.DeJugador(e.jugador), null);
+                // el rival ya terminó: sigue el mismo jugador (en Solo, sin aviso)
+                if (!ModoPartida.Solo) yield return Aviso($"{Ajustes.NombreCorto(otro.jugador)} ya terminó", $"TURNO {e.turno + 1}", PaletaUI.DeJugador(e.jugador), null);
                 yield return EmpezarTurno(e);
             }
         }
@@ -688,6 +691,8 @@ namespace RiftDeck.Combate
                 var p = peleas[j - 1];
                 var hud = j == 1 ? hudJugador1 : hudJugador2;
                 if (hud == null) continue;
+                hud.gameObject.SetActive(!(ModoPartida.Solo && j == 2));
+                if (!hud.gameObject.activeSelf) continue;
                 string bicho = p.muerto ? "bicho muerto" : $"bicho {Mathf.Max(0, p.vidaEnemigo)}/{p.enemigo?.vida}";
                 int enMano = p == e ? manoCartas.CartasEnMano().Count + manoCartas.CartasEnZona().Count : Guardadas(p).childCount;
                 string boca = $" · mano {enMano}/{CapacidadDe(p)}" + (p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "") + EstadoPrismaticos(p);

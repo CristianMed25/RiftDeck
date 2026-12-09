@@ -31,6 +31,14 @@ namespace RiftDeck.UI
             PlayerPrefs.SetInt($"est_dano_j{jugador}_{tipo}", Dano(jugador, tipo) + dano);
         }
 
+        /// <summary>Partida Solo: solo cuenta la partida y el récord de J1 (no hay a quién ganarle).</summary>
+        public static void RegistrarSolo(int total)
+        {
+            PlayerPrefs.SetInt("est_partidas", Partidas + 1);
+            PlayerPrefs.SetInt("est_record_j1", Mathf.Max(Record(1), total));
+            PlayerPrefs.Save();
+        }
+
         /// <summary>Una vez por partida, desde la pantalla de resultados.</summary>
         public static void RegistrarPartida(int totalJ1, int totalJ2)
         {
@@ -67,6 +75,8 @@ namespace RiftDeck.UI
     /// Escala) y la semilla compartida. Los enemigos de cada piso salen de SecuenciaEnemigos con
     /// el flujo "enemigos" de la semilla, así que el Lobby y el Combate eligen el mismo.
     /// </summary>
+    public enum ModoJugadores { Solo, Local, EnLinea }
+
     public static class ModoPartida
     {
         /// <summary>Pisos de cada modo: Rápida 1, Escala 4 (Normal → Medio → Élite → Jefe).</summary>
@@ -77,6 +87,10 @@ namespace RiftDeck.UI
         public const int RondasRapida = PisosRapida;
 
         public static TipoModo Tipo { get; set; } = TipoModo.Escala;
+
+        /// <summary>Quién juega: solo contra los bichos, 2 en el mismo teléfono o en línea (rama de otro integrante).</summary>
+        public static ModoJugadores Jugadores { get; set; } = ModoJugadores.Local;
+        public static bool Solo => Jugadores == ModoJugadores.Solo;
         /// <summary>Pisos de la partida (= rondas del GestorPartida).</summary>
         public static int Rondas
         {

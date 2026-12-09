@@ -48,7 +48,8 @@ namespace RiftDeck.Combate
         /// <summary>Mazo: 3 sabotajes al azar de los 6 (los mismos para los dos) + las respuestas.</summary>
         void ArmarMazoSabotaje(Enfrentamiento e)
         {
-            if (cartasSabotaje != null && cartasSabotaje.Length > 0)
+            // en Solo no hay rival al que sabotear
+            if (!ModoPartida.Solo && cartasSabotaje != null && cartasSabotaje.Length > 0)
             {
                 var lista = new List<CartaSO>(cartasSabotaje);
                 lista.RemoveAll(c => c == null);
@@ -56,7 +57,7 @@ namespace RiftDeck.Combate
                 for (int i = lista.Count - 1; i > 0; i--) { int k = rng.Next(i + 1); (lista[i], lista[k]) = (lista[k], lista[i]); }
                 for (int i = 0; i < Mathf.Min(SabotajesEnMazo, lista.Count); i++) e.mazo.Add(lista[i]);
             }
-            if (cartasRespuesta != null) foreach (var c in cartasRespuesta) if (c != null) e.mazo.Add(c);
+            if (!ModoPartida.Solo && cartasRespuesta != null) foreach (var c in cartasRespuesta) if (c != null) e.mazo.Add(c);
             e.Barajar(e.mazo);
         }
 

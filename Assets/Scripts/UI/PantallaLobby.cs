@@ -45,7 +45,8 @@ namespace RiftDeck.UI
         {
             modo.text = ModoPartida.Rapida ? "PARTIDA RÁPIDA · 1 ENEMIGO" : $"ESCALA · {ModoPartida.PisosEscala} PISOS";
             nombreJ1.text = Ajustes.NombreCorto(1).ToUpperInvariant();
-            nombreJ2.text = Ajustes.NombreCorto(2).ToUpperInvariant();
+            nombreJ2.text = ModoPartida.Solo ? "SIN RIVAL" : Ajustes.NombreCorto(2).ToUpperInvariant();
+            if (ModoPartida.Solo) nombreJ2.color = PaletaUI.Suave;
 
             ModoPartida.Semilla = Random.Range(1, 0xFFFFFF);
             semilla.text = ModoPartida.Codigo(ModoPartida.Semilla);
@@ -90,8 +91,10 @@ namespace RiftDeck.UI
         {
             // los LISTO aparecen uno tras otro
             foreach (var l in listos) l.SetActive(false);
-            foreach (var l in listos)
+            for (int i = 0; i < listos.Length; i++)
             {
+                var l = listos[i];
+                if (ModoPartida.Solo && i > 0) continue;
                 yield return new WaitForSeconds(0.35f);
                 l.SetActive(true);
             }
