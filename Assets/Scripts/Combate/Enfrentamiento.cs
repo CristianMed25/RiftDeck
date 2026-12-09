@@ -1,0 +1,119 @@
+using System.Collections.Generic;
+using RiftDeck.Combate.Motor;
+using RiftDeck.UI;
+
+namespace RiftDeck.Combate
+{
+    /// <summary>
+    /// La pelea de un jugador contra SU copia del bicho del piso (§1.1, carrera local): misma
+    /// semilla, misma vida y mismas resistencias que la del rival, pero cada uno con la suya.
+    /// Guarda la vida y los estados del bicho, la cadena, el turno, el maná, el mazo y la vida
+    /// del jugador. No conoce la escena.
+    /// </summary>
+    public sealed class Enfrentamiento
+    {
+        public const int VidaJugador = 30;
+
+        public readonly int jugador;
+        public DatosEnemigo enemigo;
+        public int vidaEnemigo;
+        public readonly List<EstadoActivo> estados = new List<EstadoActivo>();
+        public readonly EstadoCadena cadena = new EstadoCadena();
+        public readonly ModeloMana mana = new ModeloMana();
+        public int turno;
+
+        public readonly List<CartaSO> mazo = new List<CartaSO>();
+        public readonly List<CartaSO> descarte = new List<CartaSO>();
+        /// <summary>Penitencia: cartas marcadas que vuelven a la mano cada turno hasta jugarlas.</summary>
+        public readonly List<CartaSO> retenidas = new List<CartaSO>();
+
+        public int vida = VidaJugador;
+        public bool noqueado, muerto, sinTurnos;
+        public bool Terminado => noqueado || muerto || sinTurnos;
+        public bool seLevanto, penitenciaLanzada;
+        public int puntosPiso;
+        public bool jugoEsteTurno, bonoCadenaDado;
+        /// <summary>Elementos que absorbe solo este turno (sabotaje Cebo elemental).</summary>
+        public readonly List<string> absorbeTemporal = new List<string>();
+        public bool ocultoPorNiebla;
+        /// <summary>La cuenta paso a paso de la última jugada (para depurar y la vista previa).</summary>
+        public string ultimoTexto;
+
+        /// <summary>Sabotajes boca abajo en su lado (los puso el rival); solo se ve cuántos.</summary>
+        public readonly List<SabotajeColocado> sabotajes = new List<SabotajeColocado>();
+        public bool colocoEsteTurno;
+        public bool usoReservaEsteTurno;
+        public bool cebosDisparados;
+
+        public readonly System.Random azar;
+        public readonly System.Random barajador;
+
+        public Enfrentamiento(int jugador, int semillaAzar, int semillaMazo)
+        {
+            this.jugador = jugador;
+            azar = new System.Random(semillaAzar);
+            barajador = new System.Random(semillaMazo);
+        }
+
+        public EstadoActivo Estado(string id) => estados.Find(e => e.datos != null && e.datos.id == id);
+        public bool Tiene(string id) => Estado(id) != null;
+        public int Cargas(string id) { var e = Estado(id); return e != null ? e.cargas : 0; }
+
+        public void Barajar(List<CartaSO> lista)
+        {
+            for (int i = lista.Count - 1; i > 0; i--)
+            {
+                int k = barajador.Next(i + 1);
+                (lista[i], lista[k]) = (lista[k], lista[i]);
+            }
+        }
+
+        /// <summary>Roba una carta; si el mazo se vacía, baraja el descarte.</summary>
+        public CartaSO Robar()
+        {
+            if (mazo.Count == 0 && descarte.Count > 0)
+            {
+                mazo.AddRange(descarte);
+                descarte.Clear();
+                Barajar(mazo);
+            }
+            if (mazo.Count == 0) return null;
+            var c = mazo[0];
+            mazo.RemoveAt(0);
+            return c;
+        }
+
+        /// <summary>El bicho tal como lo ve el motor, armado con sus datos y sus estados.</summary>
+        public BichoDano Bicho()
+        {
+            var b = new BichoDano
+            {
+                nombre = enemigo.nombre,
+                vidaMax = enemigo.vida,
+                vida = vidaEnemigo,
+                jefe = enemigo.EsJefe,
+                espiritu = enemigo.espiritu,
+                escudo = Tiene("escudo"),
+                barrera = Cargas("barrera"),
+                defensaMayor = Tiene("defensaMayor"),
+                vulnerable = Tiene("vulnerable"),
+                viral = Cargas("viral"),
+                corrosion = Cargas("corrosion"),
+                maldicion = Tiene("maldicion") ? 1 : 0,
+            };
+            foreach (var r in enemigo.resistencias)
+                if (r != null && !string.IsNullOrEmpty(r.tipo)) b.res[r.tipo.ToLowerInvariant()] = r.porcentaje;
+            foreach (var a in enemigo.absorbe) if (!string.IsNullOrEmpty(a)) b.absorbe.Add(a.ToLowerInvariant());
+            foreach (var a in absorbeTemporal) if (!b.absorbe.Contains(a)) b.absorbe.Add(a);
+            return b;
+        }
+    }
+
+    /// <summary>Un sabotaje boca abajo: qué carta es, quién lo puso y, para el Cebo, qué elemento.</summary>
+    public sealed class SabotajeColocado
+    {
+        public CartaSO carta;
+        public int puestoPor;
+        public string elemento;
+    }
+}
