@@ -69,6 +69,8 @@ namespace RiftDeck.Combate.Motor
         public Dictionary<string, double> amplificar = new Dictionary<string, double>();
         /// <summary>Σ de los "campos" en % (tríos, Filo, Especialista…).</summary>
         public double campos;
+        /// <summary>% extra a A cuando el golpe pega en una debilidad (R &gt; 1): aumento Especialista.</summary>
+        public double contraDebil;
         /// <summary>Elemento de Imbuir ("" = ninguno). Solo lo heredan las cartas físicas (F6).</summary>
         public string imbuir = "";
     }

@@ -21,6 +21,13 @@ namespace RiftDeck.Combate
         public TipoRespuesta respuesta;
         [TextArea] public string descripcion;
         public Sprite spriteIlustracion;
+        [Header("Especiales (aumentos, Fase 10b)")]
+        [Tooltip("En cuántos golpes se reparte el daño (armas). El primero suma eslabón; el resto va como Ráfaga")]
+        [Min(1)] public int disparos = 1;
+        [Tooltip("Compuestos directos (ids del catálogo, p. ej. fuego__hielo = Explosivo): los aumentos se saltan la regla de combinar")]
+        public string[] compuestos = new string[0];
+        [Tooltip("arma, prohibido… (vacío = carta normal)")]
+        public string especial = "";
 
         public bool TieneIlustracion => spriteIlustracion != null;
         public bool EsFisica => TiposDanoUtil.EsFisico(tipoDano);

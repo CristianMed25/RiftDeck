@@ -142,7 +142,15 @@ namespace RiftDeck.Combate
             manoCartas.Tipos = tiposDano;
             manoCartas.Descripcion = Describir;
             if (panelEnemigo != null) panelEnemigo.Efectos = efectosAtaque;
-            StartCoroutine(EmpezarPiso(0));
+            if (pantallaAumentos == null) pantallaAumentos = FindAnyObjectByType<PantallaAumentos>(FindObjectsInactive.Include);
+            StartCoroutine(Inicio());
+        }
+
+        /// <summary>En Partida rápida la única oferta de aumento sale antes del primer enemigo.</summary>
+        IEnumerator Inicio()
+        {
+            if (ModoPartida.Rapida) { ocupado = true; yield return OfrecerAumento(0); }
+            yield return EmpezarPiso(0);
         }
 
         void OnDestroy() => Time.timeScale = 1;
@@ -224,6 +232,7 @@ namespace RiftDeck.Combate
                 yield break;
             }
             foreach (var e in peleas) e.vida = Mathf.Min(Enfrentamiento.VidaJugador, e.vida + CuraEntrePisos);
+            yield return OfrecerAumento(piso);
             yield return EmpezarPiso(piso + 1);
         }
 
@@ -243,6 +252,7 @@ namespace RiftDeck.Combate
             DecidirIntencion(e);
             if (panelEnemigo != null) panelEnemigo.OcultarResistencias(false);
             RobarMano(e);
+            AumentosAlEmpezarTurno(e);
             Refrescar();
             yield return new WaitForSeconds(0.3f);
             yield return RevisarSabotajes(e, CondicionSabotaje.EmpiezaTurno, null);
@@ -263,7 +273,7 @@ namespace RiftDeck.Combate
                 manoCartas.Agregar(v);
             }
             e.retenidas.Clear();
-            int faltan = Mathf.Max(0, tamanoMano - manoCartas.CartasEnMano().Count);
+            int faltan = Mathf.Max(0, TamanoManoDe(e) - manoCartas.CartasEnMano().Count);
             for (int i = 0; i < faltan; i++)
             {
                 var c = e.Robar();
@@ -296,7 +306,7 @@ namespace RiftDeck.Combate
             marcadas.Clear();
             Refrescar();
 
-            if (!e.jugoEsteTurno) yield return RevisarSabotajes(e, CondicionSabotaje.PasaSinJugar, null);
+            if (!e.jugoEsteTurno) { SumarTodoONada(e); yield return RevisarSabotajes(e, CondicionSabotaje.PasaSinJugar, null); }
             e.mana.TerminarTurno();
             e.cadena.Reiniciar();
 
@@ -392,7 +402,7 @@ namespace RiftDeck.Combate
             var c = v.Carta;
             var d = new CartaDano { nombre = c.nombreCarta, valorBase = c.valorBase, critico = critico, origen = v, rafaga = c.velocidad == Velocidad.Rafaga };
             if (c.EsFisica) d.fisico = IdTipo(c.tipoDano);
-            else d.elementos.Add(IdTipo(c.tipoDano));
+            else if (c.compuestos == null || c.compuestos.Length == 0) d.elementos.Add(IdTipo(c.tipoDano));
             if (c.elementosExtra != null)
                 foreach (var x in c.elementosExtra)
                 {
@@ -400,13 +410,19 @@ namespace RiftDeck.Combate
                     if (TiposDanoUtil.EsFisico(x)) { if (string.IsNullOrEmpty(d.fisico)) d.fisico = id; }
                     else if (!d.elementos.Contains(id)) d.elementos.Add(id);
                 }
+            // compuestos directos (Fase 10b): un aumento puede hacer Explosivo sin combinar
+            if (c.compuestos != null)
+                foreach (var k in c.compuestos)
+                    if (catalogo.EsCompuesto(k) && !d.elementos.Contains(k)) d.elementos.Insert(0, k);
             return d;
         }
 
         List<CartaDano> ZonaADano(List<CardView> zona, Enfrentamiento e, bool tirarCriticos)
         {
             var l = new List<CartaDano>();
-            foreach (var v in zona) if (v != null && v.Carta != null && v.Carta.EsAtaque) l.Add(ADano(v, false));
+            foreach (var v in zona)
+                if (v != null && v.Carta != null && v.Carta.EsAtaque)
+                    AgregarDisparos(l, v, tirarCriticos && TiraCritico(e));
             return l;
         }
 
@@ -430,15 +446,18 @@ namespace RiftDeck.Combate
             e.jugoEsteTurno = true;
             if (deReserva > 0) { e.usoReservaEsteTurno = true; yield return RevisarSabotajes(e, CondicionSabotaje.GastaReserva, null); }
 
+            bool todaLaMano = manoCartas.CartasEnMano().Count == 0;
             var cartas = ZonaADano(zona, e, true);
             yield return Resolver(e, cartas, zona);
+            if (todaLaMano) SumarTodoONada(e);
 
             // las jugadas van al descarte (las de Penitencia dejan de estar marcadas)
             foreach (var v in zona)
             {
                 if (v == null) continue;
                 marcadas.Remove(v);
-                if (v.Carta != null) e.descarte.Add(v.Carta);
+                // los hechizos prohibidos se gastan; el resto vuelve al ciclo del mazo
+                if (v.Carta != null && v.Carta.especial != "prohibido") e.descarte.Add(v.Carta);
             }
             manoCartas.DescartarZona();
             yield return DespuesDeGolpes(e);
@@ -455,7 +474,9 @@ namespace RiftDeck.Combate
             e.jugoEsteTurno = true;
             if (deReserva > 0) { e.usoReservaEsteTurno = true; yield return RevisarSabotajes(e, CondicionSabotaje.GastaReserva, null); }
             var lista = new List<CardView> { vista };
-            yield return Resolver(e, new List<CartaDano> { ADano(vista, false) }, lista);
+            var rafaga = new List<CartaDano>();
+            AgregarDisparos(rafaga, vista, TiraCritico(e));
+            yield return Resolver(e, rafaga, lista);
             marcadas.Remove(vista);
             e.descarte.Add(vista.Carta);
             manoCartas.Descartar(vista);
@@ -474,7 +495,7 @@ namespace RiftDeck.Combate
             // crítico por golpe (C8), con el flujo de azar del jugador; hoy nadie da probabilidad
             var bicho = e.Bicho();
             int eslabonesAntes = e.cadena.eslabones;
-            var res = MotorDano.Calcular(cartas, bicho, null, e.cadena, parametros, catalogo);
+            var res = MotorDano.Calcular(cartas, bicho, JugadorDe(e), e.cadena, parametros, catalogo);
             e.ultimoTexto = res.Texto;
             Debug.Log($"[Combate] J{e.jugador} vs {e.enemigo.nombre}\n{res.Texto}");
 
@@ -623,6 +644,7 @@ namespace RiftDeck.Combate
                 string bicho = p.muerto ? "bicho muerto" : p.noqueado ? "noqueado" : $"bicho {Mathf.Max(0, p.vidaEnemigo)}/{p.enemigo?.vida}";
                 string boca = p.sabotajes.Count > 0 ? $" · {p.sabotajes.Count} boca abajo" : "";
                 hud.Mostrar(j, p.vida, Enfrentamiento.VidaJugador, partida.ObtenerPuntosTotales(j), j == Activo, bicho + boca);
+                hud.MostrarAumentos(p.aumentos);
             }
             if (panelEnemigo != null) { var (ti, ci) = TextoIntencion(e); panelEnemigo.MostrarIntencion(ti, ci); }
             int costo = CostoZona();
@@ -665,7 +687,7 @@ namespace RiftDeck.Combate
             var zona = manoCartas.CartasEnZona();
             var cartas = ZonaADano(zona, e, false);
             if (cartas.Count == 0 || e.enemigo == null) { textoAviso.gameObject.SetActive(false); return; }
-            var r = MotorDano.Calcular(cartas, e.Bicho(), null, e.cadena.Clonar(), parametros, catalogo);
+            var r = MotorDano.Calcular(cartas, e.Bicho(), JugadorDe(e), e.cadena.Clonar(), parametros, catalogo);
             var partes = new List<string>();
             bool absorbe = false;
             foreach (var g in r.golpes)
@@ -691,7 +713,7 @@ namespace RiftDeck.Combate
             string texto = $"Cuesta {CostoDe(v)} · {NombreVelocidad(c.velocidad)}\n{c.valorBase} de daño {string.Join(" + ", tipos).ToLowerInvariant()}.";
             if (e?.enemigo != null && !e.ocultoPorNiebla)
             {
-                var r = MotorDano.Calcular(new List<CartaDano> { ADano(v, false) }, e.Bicho(), null, e.cadena.Clonar(), parametros, catalogo);
+                var r = MotorDano.Calcular(ZonaADano(new List<CardView> { v }, e, false), e.Bicho(), JugadorDe(e), e.cadena.Clonar(), parametros, catalogo);
                 var g = r.golpes[0];
                 string que = g.cura ? $"¡lo cura {-g.valor}!" : g.inmune ? "INMUNE" : g.bloqueado ? "bloqueado" : $"{g.valor}";
                 if (g.compuesto != null && !g.cura) que += $" ({catalogo.Nombre(g.compuesto)})";

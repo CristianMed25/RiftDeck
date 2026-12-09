@@ -37,6 +37,12 @@ namespace RiftDeck.Combate
         public readonly List<string> absorbeTemporal = new List<string>();
         public bool ocultoPorNiebla;
 
+        // Aumentos (Fase 9 y 10b)
+        public readonly List<DatosAumento> aumentos = new List<DatosAumento>();
+        public int todoONada;
+        public float probProhibido = 0.125f;
+        public bool Aumento(string id) => aumentos.Exists(a => a != null && a.id == id);
+
         // Intención (Fase 8): lo que hará el bicho al pasar el turno; se anuncia al empezarlo
         public Intencion intencion;
         public int intencionValor;

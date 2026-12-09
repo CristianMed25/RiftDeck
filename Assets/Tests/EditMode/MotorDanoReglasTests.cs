@@ -67,5 +67,40 @@ namespace RiftDeck.Tests
         }
 
         static void CollectionAssertContains(List<string> lista, string x) => Assert.IsTrue(lista.Contains(x), x);
+
+        [Test]
+        public void Un_compuesto_directo_aplica_su_efecto_sin_reaccion_ni_marca()
+        {
+            // Bazuca (Fase 10b): daño Explosivo sin formarlo con Fuego + Hielo
+            var cat = CatalogoElementos.Nucleo();
+            var cadena = new EstadoCadena();
+            var b = Golem();
+            var bazuca = new CartaDano { nombre = "Bazuca", valorBase = 10, elementos = new List<string> { CatalogoElementos.Explosivo } };
+            var r = MotorDano.Calcular(new List<CartaDano> { bazuca }, b, null, cadena, null, cat);
+            Assert.IsFalse(r.golpes[0].reacciona);
+            Assert.AreEqual(CatalogoElementos.Explosivo, r.golpes[0].compuesto);
+            CollectionAssertContains(r.efectos, CatalogoElementos.Explosivo);
+            Assert.IsNull(cadena.marca);
+            // resistencia del compuesto = promedio de Fuego (100) e Hielo (−50) = 25 % → R 0.75
+            double esperado = 10 * 0.75 * cat.compuestos[CatalogoElementos.Explosivo].extra;
+            Assert.AreEqual(MotorDano.Redondear(esperado), r.golpes[0].valor);
+        }
+
+        [Test]
+        public void Especialista_suma_contra_una_debilidad_elemental_o_fisica()
+        {
+            var cat = CatalogoElementos.Nucleo();
+            var jug = new JugadorDano { contraDebil = 30 };
+            // Hielo contra el Gólem de magma (−50 %): 10 × 1.5 × 1.3 = 19.5 → 20
+            var r = MotorDano.Calcular(new List<CartaDano> { Hechizo("hielo", 10) }, Golem(), jug, null, null, cat);
+            Assert.AreEqual(20, r.golpes[0].valor);
+            // Perforante (−50 %): F 1.5 × A 1.3 → 20
+            var lanza = new CartaDano { nombre = "Lanza", valorBase = 10, fisico = "perforante" };
+            r = MotorDano.Calcular(new List<CartaDano> { lanza }, Golem(), jug, null, null, cat);
+            Assert.AreEqual(20, r.golpes[0].valor);
+            // Fuego (resiste): sin bono
+            r = MotorDano.Calcular(new List<CartaDano> { Hechizo("rayo", 10) }, Golem(), jug, null, null, cat);
+            Assert.AreEqual(10, r.golpes[0].valor);
+        }
     }
 }

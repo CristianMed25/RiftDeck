@@ -197,8 +197,9 @@ namespace RiftDeck.Combate.Motor
                     E.AddRange(todos);
                     if (todos.Count >= 2) g.pasos.Add("Dentro de la carta los elementos se promedian (C12).");
                 }
-                marcaNueva = todos.Count > 0 ? todos[0] : null;
-                principal = marcaNueva;
+                // un compuesto directo (aumentos y armas, Fase 10b) aplica su efecto pero no deja marca
+                marcaNueva = todos.FirstOrDefault(x => !cat.EsCompuesto(x));
+                principal = todos.Count > 0 ? todos[0] : null;
             }
             else
             {
@@ -288,7 +289,9 @@ namespace RiftDeck.Combate.Motor
                 var bonos = tiposA.Select(t => BonoDe(t, jug, cat)).ToList();
                 buff = p.c10Promedio ? bonos.Average() : bonos.Max();
             }
-            double A = Math.Min(p.ampTope, 1 + (buff + jug.campos) / 100);
+            double especialista = (R > 1 || Fv > 1) ? jug.contraDebil : 0;
+            if (especialista > 0) g.pasos.Add($"Especialista: +{F(especialista)} % contra su debilidad.");
+            double A = Math.Min(p.ampTope, 1 + (buff + jug.campos + especialista) / 100);
 
             double D = ValorD(bicho, p, out var dTxt);
             double K = grupo.Any(c => c.critico) ? 2 : 1;

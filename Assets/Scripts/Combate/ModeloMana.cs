@@ -18,13 +18,15 @@ namespace RiftDeck.Combate
         public int Reserva { get; private set; }
         /// <summary>Pánico (sabotaje): el próximo turno empieza con este maná de menos.</summary>
         public int Penalizacion { get; set; }
+        /// <summary>Cuánto sube el máximo por turno (Maná rápido = 2).</summary>
+        public int Paso { get; set; } = 1;
 
         public int Disponible => Mana + Reserva;
 
         public void EmpezarTurno(int turno)
         {
             Turno = turno;
-            Maximo = Math.Min(Tope, Math.Max(1, turno));
+            Maximo = Math.Min(Tope, Math.Max(1, turno * Paso));
             Mana = Math.Max(0, Maximo - Penalizacion);
             Penalizacion = 0;
         }
