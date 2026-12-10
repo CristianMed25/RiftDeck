@@ -195,7 +195,10 @@ namespace RiftDeck.Red
                         OnDesconectado?.Invoke("Autenticación falló");
                         return;
                     }
-                    uid = ta.Result.User.UserId; // SDK antiguo: ta.Result.UserId
+                    // Identidad de emparejamiento aleatoria por sesión (NO el UID de Firebase):
+                    // dos clientes en el mismo PC comparten el UID anónimo (mismo persistentDataPath),
+                    // así que un GUID por arranque garantiza que sean jugadores distintos.
+                    uid = System.Guid.NewGuid().ToString("N");
                     listo = true;
                     Emparejar();
                 });

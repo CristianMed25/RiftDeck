@@ -82,7 +82,7 @@ namespace RiftDeck.UI
             if (botonEliminarAnuncios != null)
                 botonEliminarAnuncios.onClick.RemoveListener(ComprarEliminarAnuncios);
 #if UNITY_EDITOR
-            CerrarModalRestablecerAnuncios();
+            CerrarModalRestablecerAnuncios(); // el modal solo existe en el editor
 #endif
             monetizacion = null;
         }
