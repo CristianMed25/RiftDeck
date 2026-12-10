@@ -101,8 +101,9 @@ namespace RiftDeck.Combate
             foreach (var e in peleas)
             {
                 if (ModoPartida.Solo && e.jugador == 2) continue;
+                if (EnLinea && e.jugador != Yo) continue; // el rival elige el suyo en su teléfono
                 DatosAumento elegido = null;
-                yield return ElegirAumento(e, opciones, n + 1, total, a => elegido = a);
+                yield return pantallaAumentos.Elegir(e.jugador, opciones, n + 1, total, a => elegido = a);
                 if (elegido != null) AplicarAumento(e, elegido);
                 Refrescar();
             }

@@ -21,11 +21,14 @@ namespace RiftDeck.UI
         public static bool OroDuplicado { get; private set; }
 
         public static bool HayPartida => PuntosJ1 != null;
+        /// <summary>En línea gana quien llega primero al final, no quien suma más (0 = por puntos).</summary>
+        public static int Ganador { get; set; }
 
         public static void Guardar(int[] puntosJ1, int[] puntosJ2)
         {
             PuntosJ1 = (int[])puntosJ1.Clone();
             PuntosJ2 = (int[])puntosJ2.Clone();
+            Ganador = 0;
             OroCobrado = false;
             OroDuplicado = false;
         }
@@ -137,6 +140,7 @@ namespace RiftDeck.UI
 
             // gana el que hizo más puntos en total; las rondas son el desglose
             int quien = totalJ1 == totalJ2 ? 0 : totalJ1 > totalJ2 ? 1 : 2;
+            if (ResultadoPartida.HayPartida && ResultadoPartida.Ganador > 0) quien = ResultadoPartida.Ganador;
             foreach (var t in titulo) t.text = quien == 0 ? "¡EMPATE!" : "¡VICTORIA!";
             ganador.text = quien == 0 ? "Nadie se rinde" : "Gana " + Ajustes.Nombre(quien);
             ganador.color = quien == 0 ? PaletaUI.Oro : PaletaUI.DeJugador(quien);

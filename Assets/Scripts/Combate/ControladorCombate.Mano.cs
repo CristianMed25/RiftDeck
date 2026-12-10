@@ -117,8 +117,6 @@ namespace RiftDeck.Combate
             seleccionNecesita = n;
             alTerminarSeleccion = fin;
             motivoSeleccion = motivo;
-            // en línea, si elige el rival, su lista llega por la red
-            if (!EsMio(Activo)) { StartCoroutine(SeleccionDelRival()); return true; }
             AvisoSeleccion();
             return true;
         }
@@ -129,7 +127,6 @@ namespace RiftDeck.Combate
         void CancelarSeleccion()
         {
             if (seleccion == null) return;
-            if (EnLinea && TurnoMio) Enviar('S', "x");
             foreach (var v in seleccion) if (v != null) v.Marcar(false);
             seleccion = null;
             alTerminarSeleccion = null;
@@ -149,7 +146,6 @@ namespace RiftDeck.Combate
             var fin = alTerminarSeleccion;
             seleccion = null;
             alTerminarSeleccion = null;
-            if (EnLinea && TurnoMio) Enviar('S', Ids(elegidas));
             fin?.Invoke(elegidas);
         }
 
