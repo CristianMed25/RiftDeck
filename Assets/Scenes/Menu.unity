@@ -1793,7 +1793,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\xA1Reta a un amigo en el mismo tel\xE9fono!"
+  m_text: "\xA1Reta a un amigo o combate en l\xEDnea!"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: cfc15f0344aa24c42a5f9bbdee160705, type: 2}
   m_sharedMaterial: {fileID: 7186248919742426254, guid: cfc15f0344aa24c42a5f9bbdee160705, type: 2}

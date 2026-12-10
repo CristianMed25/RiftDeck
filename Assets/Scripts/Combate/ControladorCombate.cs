@@ -142,8 +142,33 @@ namespace RiftDeck.Combate
             manoCartas.Tipos = tiposDano;
             manoCartas.Descripcion = Describir;
             if (panelEnemigo != null) panelEnemigo.Efectos = efectosAtaque;
+            ConfigurarEfectoCosmetico();
             if (pantallaAumentos == null) pantallaAumentos = FindAnyObjectByType<PantallaAumentos>(FindObjectsInactive.Include);
             StartCoroutine(Inicio());
+        }
+
+        void ConfigurarEfectoCosmetico()
+        {
+            if (panelEnemigo == null) return;
+
+            string id = Inventario.Equipado(CategoriaCosmetico.Efecto);
+            if (string.IsNullOrEmpty(id)) return;
+
+            var cosmetico = CatalogoCosmeticos.Resolver(CategoriaCosmetico.Efecto, id);
+            if (cosmetico == null) return;
+            if (cosmetico.cuadros == null || cosmetico.cuadros.Length == 0)
+            {
+                Debug.LogError($"ControladorCombate: el efecto equipado '{id}' no tiene cuadros de animación.", this);
+                return;
+            }
+            foreach (var cuadro in cosmetico.cuadros)
+                if (cuadro == null)
+                {
+                    Debug.LogError($"ControladorCombate: el efecto equipado '{id}' tiene un cuadro vacío.", this);
+                    return;
+                }
+
+            panelEnemigo.EfectoCosmetico = cosmetico.cuadros;
         }
 
         /// <summary>En Partida rápida la única oferta de aumento sale antes del primer enemigo.</summary>

@@ -18,9 +18,9 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
 // Android Resolver Repos Start
-        def unityProjectPath = $/file:///**DIR_UNITYPROJECT**/$.replace("\\", "/")
+        def unityProjectPath = $/**DIR_UNITYPROJECT**/$
         maven {
-            url (unityProjectPath + "/Assets/GeneratedLocalRepo/Firebase/m2repository") // Assets/Firebase/Editor/AppDependencies.xml:21, Assets/Firebase/Editor/AuthDependencies.xml:19, Assets/Firebase/Editor/DatabaseDependencies.xml:21
+            url = uri(new File(unityProjectPath, "Assets/GeneratedLocalRepo/Firebase/m2repository")) // Assets/Firebase/Editor/AppDependencies.xml:21, Assets/Firebase/Editor/AuthDependencies.xml:19, Assets/Firebase/Editor/DatabaseDependencies.xml:21
         }
         maven {
             url "https://maven.google.com/" // Packages/com.unity.ads/Editor/Source/Dependencies.xml:7

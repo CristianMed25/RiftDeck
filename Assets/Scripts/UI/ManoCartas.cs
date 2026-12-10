@@ -79,6 +79,8 @@ namespace RiftDeck.UI
             if (layoutZona != null) espaciadoZona = layoutZona.spacing;
         }
 
+        void Start() => AplicarTapeteEquipado();
+
         void ActualizarInteraccion()
         {
             if (grupoInteraccion == null) return;
@@ -217,10 +219,91 @@ namespace RiftDeck.UI
 
         Sprite Dorso()
         {
-            if (dorsos == null || dorsos.Length == 0) return null;
             var id = Inventario.Equipado(CategoriaCosmetico.Dorso);
+            if (!string.IsNullOrEmpty(id))
+            {
+                var equipado = CatalogoCosmeticos.Resolver(CategoriaCosmetico.Dorso, id);
+                if (equipado != null && equipado.vista != null) return equipado.vista;
+                return null;
+            }
+
+            if (dorsos == null || dorsos.Length == 0) return null;
             foreach (var d in dorsos) if (d != null && d.id == id) return d.vista;
             return dorsos[0] != null ? dorsos[0].vista : null;
+        }
+
+        void AplicarTapeteEquipado()
+        {
+            string id = Inventario.Equipado(CategoriaCosmetico.Tapete);
+            if (string.IsNullOrEmpty(id)) return;
+
+            var cosmetico = CatalogoCosmeticos.Resolver(CategoriaCosmetico.Tapete, id);
+            if (cosmetico == null) return;
+            if (cosmetico.vista == null)
+            {
+                Debug.LogError($"ManoCartas: el tapete equipado '{id}' no tiene sprite.", this);
+                return;
+            }
+
+            if (mano == null || zona == null || mano.parent != zona.parent ||
+                !(mano.parent is RectTransform contenedor))
+            {
+                Debug.LogError("ManoCartas: no se pudo ubicar el tapete; Mano y Jugada deben compartir contenedor.", this);
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            var limites = new Bounds();
+            bool inicializado = false;
+            var esquinas = new Vector3[4];
+            Encapsular(mano, contenedor, esquinas, ref limites, ref inicializado);
+            Encapsular(zona, contenedor, esquinas, ref limites, ref inicializado);
+            if (!inicializado)
+            {
+                Debug.LogError("ManoCartas: no se pudieron calcular los límites del tapete.", this);
+                return;
+            }
+            limites.Expand(new Vector3(24f, 24f, 0));
+
+            var objeto = new GameObject(
+                "TapeteEquipado",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(UnityEngine.UI.Image))
+            { layer = gameObject.layer };
+            var rect = objeto.GetComponent<RectTransform>();
+            rect.SetParent(contenedor, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(limites.size.x, limites.size.y);
+            rect.localPosition = limites.center;
+            rect.SetAsFirstSibling();
+
+            var imagen = objeto.GetComponent<UnityEngine.UI.Image>();
+            imagen.sprite = cosmetico.vista;
+            imagen.type = UnityEngine.UI.Image.Type.Tiled;
+            imagen.raycastTarget = false;
+        }
+
+        static void Encapsular(
+            RectTransform elemento,
+            Transform referencia,
+            Vector3[] esquinas,
+            ref Bounds limites,
+            ref bool inicializado)
+        {
+            elemento.GetWorldCorners(esquinas);
+            foreach (var esquina in esquinas)
+            {
+                var punto = referencia.InverseTransformPoint(esquina);
+                if (!inicializado)
+                {
+                    limites = new Bounds(punto, Vector3.zero);
+                    inicializado = true;
+                }
+                else
+                    limites.Encapsulate(punto);
+            }
         }
 
         public void MoverAZona(CardView carta)

@@ -2,6 +2,7 @@
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
+/.utmp/
 /[Bb]uild/
 /[Bb]uilds/
 /[Ll]ogs/
@@ -12,6 +13,10 @@
 # Escenas de recuperación de Unity (se generan solas tras un crash)
 /[Aa]ssets/_[Rr]ecovery/
 /[Aa]ssets/_[Rr]ecovery.meta
+
+# Recurso GDK generado antes del build y eliminado automáticamente después.
+/Assets/Resources/GDKEditionAutoGen/
+/Assets/Resources/GDKEditionAutoGen.meta
 
 # Archivos de IDE
 .vs/
@@ -28,6 +33,7 @@
 *.booproj
 *.svd
 *.pdb
+*.pdb.meta
 *.mdb
 *.opendb
 *.VC.db
@@ -54,8 +60,9 @@ desktop.ini
 # Soluciones generadas por Unity
 *.slnx
 
-# Temporales y recuperación de Unity
-.utmp/
+# Metadatos residuales del antiguo resolver móvil; el proyecto usa ExternalDependencyManager.
+/Assets/MobileDependencyResolver/
+/Assets/MobileDependencyResolver.meta
 
 # Configuración Claude
 .claude/
