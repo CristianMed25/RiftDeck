@@ -124,11 +124,27 @@ namespace RiftDeck.Combate
                 partida.IniciarPartida();
                 controladorFinPartida?.Inicializar(partida);
             }
+            secuencia = ModoPartida.Rapida ? secuenciaRapida : secuenciaEscala;
+            if (secuencia == null || secuencia.Pisos == 0)
+            {
+                Debug.LogError("ControladorCombate: falta la SecuenciaEnemigos del modo.", this);
+                return;
+            }
+
+            if (ModoPartida.Semilla == 0) ModoPartida.Semilla = UnityEngine.Random.Range(1, 0xFFFFFF);
+            for (int j = 1; j <= 2; j++)
+            {
+                // misma semilla de mazo para los dos: el mismo orden de robo hasta que jueguen distinto
+                var e = peleas[j - 1] = new Enfrentamiento(j, ModoPartida.Flujo("azar"), ModoPartida.Flujo("mazo"));
+                ArmarMazo(e);
+            }
+
+            manoCartas.Tipos = tiposDano;
+            manoCartas.Descripcion = Describir;
+            if (panelEnemigo != null) panelEnemigo.Efectos = efectosAtaque;
             ConfigurarEfectoCosmetico();
-            RobarYPrepararTurno();
-            ActualizarMana();
-            ActualizarHud(controladorTurnos != null ? controladorTurnos.Partida : null, 1);
-            ActualizarRonda();
+            if (pantallaAumentos == null) pantallaAumentos = FindAnyObjectByType<PantallaAumentos>(FindObjectsInactive.Include);
+            StartCoroutine(Inicio());
         }
 
         void ConfigurarEfectoCosmetico()
@@ -155,7 +171,8 @@ namespace RiftDeck.Combate
             panelEnemigo.EfectoCosmetico = cosmetico.cuadros;
         }
 
-        DatosEnemigo SeleccionarEnemigo()
+        /// <summary>En Partida rápida la única oferta de aumento sale antes del primer enemigo.</summary>
+        IEnumerator Inicio()
         {
             if (ModoPartida.Rapida) { ocupado = true; yield return OfrecerAumento(0); }
             yield return EmpezarPiso(0);
