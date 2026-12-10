@@ -1,8 +1,9 @@
 # RiftDeck
 
-RiftDeck es un prototipo de roguelike táctico de cartas para **dos jugadores en
-el mismo dispositivo**. Los jugadores comparten el teléfono y se lo pasan entre
-turnos; no hay una modalidad en línea.
+RiftDeck es un prototipo de roguelike táctico de cartas con tres formas de jugar:
+**Solo** (contra la máquina), **Local** (dos jugadores que comparten el teléfono y
+se lo pasan entre turnos) y **En línea** (dos teléfonos se emparejan por internet y
+juegan a la vez). El emparejamiento y la sesión en línea usan **Firebase**.
 
 | Dato | Valor |
 |---|---|
@@ -11,6 +12,8 @@ turnos; no hay una modalidad en línea.
 | Resolución de referencia visual | 640 × 360, arte pixel art |
 | Escena inicial | `Assets/Scenes/Menu.unity` |
 | Entrada de UI | Input System (`InputSystemUIInputModule`) |
+| Multijugador | Solo, Local (mismo dispositivo) y En línea |
+| Backend en línea | Firebase (Realtime Database + Auth anónima) |
 
 El proyecto está en desarrollo: las cifras de cartas, enemigos, aumentos y
 precios son valores de prototipo y todavía requieren balance.
@@ -27,7 +30,19 @@ precios son valores de prototipo y todavía requieren balance.
    la primera.
 
 Paquetes principales: Input System 1.20.1, Unity Ads 4.22.0, Unity IAP 5.6.2,
-URP 17.6.0 y uGUI 2.6.0. Las versiones completas se mantienen en el manifiesto.
+URP 17.6.0, uGUI 2.6.0, el SDK de **Firebase** (Auth + Realtime Database) y
+Multiplayer Play Mode 2.1.0 (para probar dos clientes en el Editor). Las versiones
+completas se mantienen en el manifiesto.
+
+El modo en línea necesita, además:
+
+- `Assets/google-services.json` con la configuración del proyecto Firebase
+  (incluido en el repo; reemplázalo si usas otro proyecto).
+- El símbolo de compilación **`FIREBASE_ENABLED`** en Android (Player > Scripting
+  Define Symbols). Sin él, la capa de red usa un stub inerte y el juego compila igual.
+- **Target API Level 35** (lo exigen las librerías de AndroidX que trae Firebase).
+- En la consola de Firebase: **Realtime Database** creada y **Authentication** con
+  el proveedor **Anónimo** habilitado.
 
 ### Comprobación de compilación C#
 
@@ -45,21 +60,45 @@ Mode ni una build Android.
 
 ## Flujo de juego
 
-1. **Menú**: iniciar una partida, abrir la tienda, consultar el perfil o cambiar
-   la configuración.
-2. **Modo**: elegir **Partida rápida** (1 enemigo) o **Escala** (4 pisos:
-   Normal → Medio → Élite → Jefe).
-3. **Lobby**: genera una semilla compartida y muestra el enemigo del primer piso.
-4. **Combate**: cada jugador pelea contra **su propia copia** del enemigo del
-   piso. En su turno juega cartas cuantas veces le alcance el maná y pulsa
-   **PASAR TURNO**; entonces actúa su enemigo y el teléfono pasa al otro.
-5. **Pasa el dispositivo**: tapa la pantalla hasta que el siguiente jugador pulse
-   **ESTOY LISTO**.
-6. **Resultados**: suma los puntos de todos los pisos y declara al ganador.
+1. **Menú**: iniciar una partida, jugar en línea, abrir la tienda, consultar el
+   perfil o cambiar la configuración.
+2. **Modo**: elegir con quién juegas —**Solo** (contra la máquina), **Local** (dos
+   en el mismo teléfono) o **En línea**— y la progresión: **Partida rápida** (1
+   enemigo) o **Escala** (4 pisos: Normal → Medio → Élite → Jefe).
+3. **Buscar** (solo en línea): escribe tu **nombre** y pulsa **BUSCAR PARTIDA**; el
+   servicio empareja tu teléfono con otro que esté buscando y salta al Lobby con la
+   sesión compartida.
+4. **Lobby**: genera —o lee, en línea— una semilla compartida y muestra el enemigo
+   del primer piso. En línea, ambos jugadores arrancan a la vez.
+5. **Combate**: cada jugador pelea contra **su propia copia** del enemigo del piso.
+   En **Local** se pasa el teléfono por turnos; **en línea** las jugadas se
+   sincronizan por Firebase y cada quien juega desde su dispositivo.
+6. **Pasa el dispositivo** (solo Local): tapa la pantalla hasta que el siguiente
+   jugador pulse **ESTOY LISTO**.
+7. **Resultados**: suma los puntos de todos los pisos y declara al ganador.
 
 La semilla maestra se divide en flujos separados (`ModoPartida.Flujo`) para que
 una decisión no cambie el resto: enemigos, mazos y sabotajes tienen su propio
 generador.
+
+## Multijugador en línea
+
+El modo en línea está **desacoplado del combate** detrás de una interfaz
+(`Assets/Scripts/Red/`):
+
+| Pieza | Qué hace |
+|---|---|
+| `IServicioRed.cs` | La costura: buscar partida, cancelar, enviar/recibir acciones y eventos (emparejado, rival sale, desconectado). El resto del juego no conoce Firebase. |
+| `ServicioRedFirebase.cs` | Implementación con Firebase. Auth anónima para los permisos y un **id de emparejamiento aleatorio por sesión** (así dos clientes en el mismo equipo son jugadores distintos). Empareja por una transacción sobre un nodo de espera y abre la partida en `partidas/{id}`. Va bajo `#if FIREBASE_ENABLED`; sin el símbolo queda un stub inerte. |
+| `SesionOnline.cs` | Estado compartido de la sesión (semilla, rondas, nombres, quién es autoridad): puente entre la sala de Firebase y el flujo existente. |
+
+El emparejamiento es aleatorio: el primero en buscar queda esperando y el segundo
+entra a su sala. El host genera la semilla y la publica; ambos leen la misma, así
+que el contenido (enemigos, mazos) es idéntico en los dos teléfonos. El nombre que
+el jugador escribe en **Buscar** viaja en la sala y se muestra en el Lobby y el HUD.
+
+Para probar sin dos teléfonos: **Multiplayer Play Mode** (Window > Multiplayer) o un
+build más el Editor. En redes que bloqueen Firebase, usa datos móviles o una VPN.
 
 ## Combate y arquitectura
 
@@ -194,10 +233,11 @@ Para crear contenido:
 
 | Escena | Función |
 |---|---|
-| `Menu` | Entrada al juego, accesos a Tienda, Perfil, Configuración y Créditos. |
-| `Modo` | Duelo de cuatro rondas o partida rápida de una ronda. |
-| `Lobby` | Preparación del duelo local, semilla y enemigo inicial. |
-| `Combate` | Cartas, maná, HUD, enemigo y turnos. |
+| `Menu` | Entrada al juego, acceso a **Jugar online**, Tienda, Perfil, Configuración y Créditos. |
+| `Modo` | Con quién juegas (Solo / Local / En línea) y la progresión (rápida o escala). |
+| `Buscar` | Matchmaking en línea: nombre del jugador, buscar partida y emparejar dos teléfonos. |
+| `Lobby` | Preparación del duelo (local u online), semilla y enemigo inicial. |
+| `Combate` | Cartas, maná, HUD, enemigo y turnos; en línea sincroniza las jugadas. |
 | `Resultados` | Ganador, puntuación por ronda, recompensa y revancha. |
 | `Tienda` | Cosméticos comprados con oro y opción para quitar anuncios. |
 | `Perfil` | Estadísticas locales y duelos recientes. |
@@ -277,12 +317,15 @@ de posición.
 ```text
 Assets/
   Datos/                 Cartas, enemigos, estados, aumentos y cosméticos
-  Scenes/                Las nueve escenas incluidas en Build Settings
+  Scenes/                Las diez escenas de Build Settings (incluye Buscar, online)
   Scripts/
     Combate/             Datos y motor de combate, mazo y controlador
     Monetization/        Unity Ads e integración de Unity IAP
     Partida/             Estado, turnos y final de partida
+    Red/                 Capa de red: matchmaking y sesión en línea (Firebase)
     UI/                  Pantallas, cartas visuales, tienda y entrada
+  Firebase/              SDK de Firebase (Auth + Realtime Database)
+  google-services.json   Configuración del proyecto Firebase
   Art/Terceros/          Recursos gráficos de terceros
 Packages/
   manifest.json          Dependencias del proyecto
@@ -308,6 +351,9 @@ Docs/capturas/           Capturas de las pantallas y mecánicas
    pruebas de compra/restauración en dispositivos.
 6. Probar una cantidad alta de oro y comprobar que el número se autoajusta sin
    tocar el icono ni el borde del indicador.
+7. En línea: con dos clientes (Multiplayer Play Mode o build + Editor), escribir un
+   nombre, pulsar **BUSCAR PARTIDA** en ambos y confirmar que se emparejan, entran
+   al Lobby con la **misma semilla** y el mismo enemigo, y que el nombre aparece.
 
 ## Recursos y licencias
 
