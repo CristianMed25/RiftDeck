@@ -122,6 +122,20 @@ namespace RiftDeck.UI
                 creados.Add(carta.gameObject);
             }
             elegido = -1;
+            // Con muchas opciones (los 6 elementos del Cebo + Cancelar) la fila se desborda y el
+            // HorizontalLayoutGroup deja de centrar. Se mide el ancho deseado de cada botón y, si no
+            // cabe, se escala todo para que entre centrado en el panel, encogiendo la etiqueta.
+            var fila = filaBotones.GetComponent<HorizontalLayoutGroup>();
+            fila.spacing = opciones.Count > 5 ? 6 : 8;
+            float anchoFila = filaBotones.sizeDelta.x;
+            var anchos = new float[opciones.Count];
+            float totalDeseado = fila.spacing * Mathf.Max(0, opciones.Count - 1);
+            for (int i = 0; i < opciones.Count; i++)
+            {
+                anchos[i] = Mathf.Max(96, 20 + opciones[i].texto.Length * 10);
+                totalDeseado += anchos[i];
+            }
+            float escala = totalDeseado > anchoFila ? anchoFila / totalDeseado : 1f;
             for (int i = 0; i < opciones.Count; i++)
             {
                 int k = i;
@@ -130,11 +144,16 @@ namespace RiftDeck.UI
                 b.SetActive(true);
                 var rt = (RectTransform)b.transform;
                 rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(Mathf.Max(96, 20 + opciones[i].texto.Length * 10), 30);
+                float ancho = Mathf.Floor(anchos[i] * escala);
+                rt.sizeDelta = new Vector2(ancho, 30);
                 var le = b.GetComponent<LayoutElement>();
-                if (le != null) { le.preferredWidth = rt.sizeDelta.x; le.preferredHeight = 30; le.ignoreLayout = false; }
+                if (le != null) { le.preferredWidth = ancho; le.preferredHeight = 30; le.ignoreLayout = false; }
                 var t = b.GetComponentInChildren<TMP_Text>();
-                if (t != null) t.text = opciones[i].texto;
+                if (t != null)
+                {
+                    t.text = opciones[i].texto;
+                    if (escala < 1f) { t.enableAutoSizing = true; t.fontSizeMin = 8; t.fontSizeMax = t.fontSize; }
+                }
                 var img = b.GetComponent<Image>();
                 if (img != null) img.color = opciones[i].color;
                 var boton = b.GetComponent<Button>();
