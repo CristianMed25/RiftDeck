@@ -1,24 +1,71 @@
+<div align="center">
+
+<img src="Docs/capturas/splash.png" alt="RiftDeck" width="100%" />
+
 # RiftDeck
 
-RiftDeck es un prototipo de roguelike táctico de cartas con tres formas de jugar:
-**Solo** (contra la máquina), **Local** (dos jugadores que comparten el teléfono y
-se lo pasan entre turnos) y **En línea** (dos teléfonos se emparejan por internet y
-juegan a la vez). El emparejamiento y la sesión en línea usan **Firebase**.
+### _Misma suerte. Mejor estrategia._
+
+**Roguelike táctico de cartas · Duelo 1 vs 1 · Android 8.0+**
+
+![Unity](https://img.shields.io/badge/Unity-6000.6.7f1-1B1033?style=for-the-badge&logo=unity&logoColor=white)
+![Android](https://img.shields.io/badge/Android-8.0%2B-6C4DF6?style=for-the-badge&logo=android&logoColor=white)
+![Firebase](https://img.shields.io/badge/En%20l%C3%ADnea-Firebase-FFC83D?style=for-the-badge&logo=firebase&logoColor=1B1033)
+![Modos](https://img.shields.io/badge/Modos-Solo%20·%20Local%20·%20En%20l%C3%ADnea-FF5C8A?style=for-the-badge)
+
+**Proyecto Final · Grupo 9 · Universidad Nacional de Colombia**
+
+</div>
+
+---
+
+## 🎮 ¿Qué es RiftDeck?
+
+RiftDeck es un prototipo de **roguelike táctico de cartas** para Android donde dos
+jugadores reciben **la misma suerte**: la misma semilla, los mismos enemigos, el
+mismo mazo y las mismas ofertas. Cada uno pelea contra su propia copia del enemigo
+de cada piso, y **gana quien juega mejor la misma mano**. Nada depende de la fortuna
+del reparto: todo está en la decisión.
+
+Hay tres formas de jugar:
+
+- **🧍 Solo** — contra la máquina y tu récord.
+- **🤝 Local** — dos jugadores, un teléfono, pasándoselo entre turnos.
+- **🌐 En línea** — dos teléfonos se emparejan por internet (Firebase) y juegan a la vez.
+
+> El proyecto está en desarrollo: las cifras de cartas, enemigos, aumentos y
+> precios son valores de prototipo y todavía requieren balance.
+
+---
+
+## ✨ Propuesta de valor
+
+| | |
+|---|---|
+| 🎲 **Semilla compartida** | Mismos enemigos, mazo y ofertas para ambos jugadores. |
+| ⚔️ **Duelo 1 vs 1** | En un teléfono (Local) o entre dos (En línea). |
+| 🂠 **Sabotajes ocultos** | Trampas boca abajo en el lado del rival, con respuestas. |
+| 🔥 **Daños y resistencias** | 9 tipos de daño y _counter-play_, no solo multiplicar números. |
+| ⏱️ **Partidas cortas** | Rápida ≈5 min · Escala ≈20 min. |
+| 🤝 **Fair play** | Ninguna compra da ventaja dentro del juego. |
+
+---
+
+## 📋 Ficha técnica
 
 | Dato | Valor |
 |---|---|
 | Motor | Unity **6000.6.7f1** |
-| Plataforma objetivo | Android, orientación horizontal |
-| Resolución de referencia visual | 640 × 360, arte pixel art |
+| Plataforma objetivo | Android 8.0+, orientación horizontal |
+| Resolución de referencia | 640 × 360, arte pixel art |
 | Escena inicial | `Assets/Scenes/Menu.unity` |
 | Entrada de UI | Input System (`InputSystemUIInputModule`) |
 | Multijugador | Solo, Local (mismo dispositivo) y En línea |
 | Backend en línea | Firebase (Realtime Database + Auth anónima) |
 
-El proyecto está en desarrollo: las cifras de cartas, enemigos, aumentos y
-precios son valores de prototipo y todavía requieren balance.
+---
 
-## Abrir y ejecutar
+## 🚀 Abrir y ejecutar
 
 1. Instala Unity Editor **6000.6.7f1** desde Unity Hub. Para compilar Android,
    instala también Android Build Support, Android SDK & NDK Tools y OpenJDK.
@@ -34,7 +81,7 @@ URP 17.6.0, uGUI 2.6.0, el SDK de **Firebase** (Auth + Realtime Database) y
 Multiplayer Play Mode 2.1.0 (para probar dos clientes en el Editor). Las versiones
 completas se mantienen en el manifiesto.
 
-El modo en línea necesita, además:
+### Requisitos del modo en línea
 
 - `Assets/google-services.json` con la configuración del proyecto Firebase
   (incluido en el repo; reemplázalo si usas otro proyecto).
@@ -58,7 +105,9 @@ La ejecución principal y la validación visual deben hacerse también desde el
 Editor de Unity o en un dispositivo; la compilación .NET no sustituye Play
 Mode ni una build Android.
 
-## Flujo de juego
+---
+
+## 🕹️ Flujo de juego
 
 1. **Menú**: iniciar una partida, jugar en línea, abrir la tienda, consultar el
    perfil o cambiar la configuración.
@@ -81,7 +130,9 @@ La semilla maestra se divide en flujos separados (`ModoPartida.Flujo`) para que
 una decisión no cambie el resto: enemigos, mazos y sabotajes tienen su propio
 generador.
 
-## Multijugador en línea
+---
+
+## 🌐 Multijugador en línea
 
 El modo en línea está **desacoplado del combate** detrás de una interfaz
 (`Assets/Scripts/Red/`):
@@ -97,10 +148,12 @@ entra a su sala. El host genera la semilla y la publica; ambos leen la misma, as
 que el contenido (enemigos, mazos) es idéntico en los dos teléfonos. El nombre que
 el jugador escribe en **Buscar** viaja en la sala y se muestra en el Lobby y el HUD.
 
-Para probar sin dos teléfonos: **Multiplayer Play Mode** (Window > Multiplayer) o un
-build más el Editor. En redes que bloqueen Firebase, usa datos móviles o una VPN.
+> **Probar sin dos teléfonos:** **Multiplayer Play Mode** (Window > Multiplayer) o un
+> build más el Editor. En redes que bloqueen Firebase, usa datos móviles o una VPN.
 
-## Combate y arquitectura
+---
+
+## ⚔️ Combate y arquitectura
 
 | Pieza | Qué hace |
 |---|---|
@@ -115,7 +168,7 @@ build más el Editor. En redes que bloqueen Firebase, usa datos móviles o una V
 Las pruebas del motor están en `Assets/Tests/EditMode` (42 casos): **Window >
 General > Test Runner > EditMode > Run All**.
 
-### Tipos de daño
+### 🔥 Tipos de daño
 
 | Familia | Tipos |
 |---|---|
@@ -127,6 +180,8 @@ es RESISTE, 100 % o más es INMUNE, y algunos enemigos ABSORBEN un elemento (el
 golpe los cura y corta la cadena). Cada elemento tiene un 40 % de aplicar su
 estado base (Fuego → Quemadura, Hielo → Congelado, Toxina → Veneno, Luz →
 Ceguera, Oscuridad → Maldición).
+
+### 🧪 Compuestos
 
 Dos cartas de elementos distintos seguidas forman un **compuesto**:
 
@@ -142,7 +197,7 @@ Dos cartas de elementos distintos seguidas forman un **compuesto**:
 | Destello | Rayo + Luz | Ceguera |
 | Eclipse | Luz + Oscuridad | Ignora la resistencia y la absorción |
 
-### Puntaje por piso (provisional)
+### 🏆 Puntaje por piso (provisional)
 
 - Daño útil hecho, más el 25 % del sobrante.
 - Bono por matar: Normal 40, Medio 80, Élite 120, Jefe 200, y +10 por cada turno sobrante.
@@ -150,7 +205,7 @@ Dos cartas de elementos distintos seguidas forman un **compuesto**:
 - Cada enemigo tiene un límite de 8 turnos (12 el jefe). El jugador tiene 30 PV;
   si llega a 0 queda noqueado en ese piso. Entre pisos recupera 10 PV.
 
-### Velocidades y sabotaje
+### 🎯 Velocidades y sabotaje
 
 | Velocidad | Regla |
 |---|---|
@@ -177,7 +232,7 @@ devuelve boca abajo a quien lo puso) y **Previsión** (Ráfaga, muestra tus
 sabotajes en el lado del rival). El mazo de cada jugador lleva 3 sabotajes al
 azar y las 3 respuestas.
 
-### Enemigos y estados
+### 👾 Enemigos y estados
 
 | Enemigo | Nivel | Vida | Rasgo |
 |---|---|---|---|
@@ -198,18 +253,18 @@ azar y las 3 respuestas.
 | Barrera | Anula el siguiente golpe. |
 | Penitencia | +1 de costo a las cartas de la mano hasta jugarlas. |
 
-### Aumentos y cartas especiales
+### 🃏 Aumentos y cartas especiales
 
-Los scripts de aumentos, arcanos, hechizos prohibidos, Arsenal y póker siguen en
-el proyecto, pero **todavía no están conectados** al combate nuevo.
+> Los scripts de aumentos, arcanos, hechizos prohibidos, Arsenal y póker siguen en
+> el proyecto, pero **todavía no están conectados** al combate nuevo.
 
 Los aumentos se agrupan por calidad:
 
 | Calidad | Aumentos |
 |---|---|
-| Plata | Filo afilado, Mano grande, Alcancía |
-| Oro | Golpe crítico, Maná rápido, Especialista, Todo o nada |
-| Prismático | Arcanos mayores, Hechizos prohibidos, RAAWRMERICA!!, Póker |
+| 🥈 Plata | Filo afilado, Mano grande, Alcancía |
+| 🥇 Oro | Golpe crítico, Maná rápido, Especialista, Todo o nada |
+| 💠 Prismático | Arcanos mayores, Hechizos prohibidos, RAAWRMERICA!!, Póker |
 
 Entre las cartas y mecánicas especiales hay arcanos que combinan sus efectos,
 hechizos elementales, un Arsenal de armas y manos de póker. Los datos de cartas,
@@ -218,18 +273,20 @@ prototipo desde Unity.
 
 Para crear contenido:
 
-- Cartas: **Create > RiftDeck > Combate > Carta**; configura costo, daño, tipo,
+- **Cartas**: **Create > RiftDeck > Combate > Carta**; configura costo, daño, tipo,
   elementos extra, velocidad y categoría (ataque, sabotaje o respuesta). Las de
   ataque van al catálogo de `MazoInicializador`; las de sabotaje y respuesta, a
   las listas de `ControladorCombate` en la escena Combate.
-- Enemigos: assets `DatosEnemigo` en `Assets/Datos/Enemigos/` (vida, ataque,
+- **Enemigos**: assets `DatosEnemigo` en `Assets/Datos/Enemigos/` (vida, ataque,
   límite de turnos, resistencias en porcentaje y absorciones). Se agregan a un
   piso de `Assets/Datos/SecuenciaRapida.asset` o `SecuenciaEscala.asset`.
-- Aumentos: crea un asset `DatosAumento` y añade sus datos al catálogo usado
+- **Aumentos**: crea un asset `DatosAumento` y añade sus datos al catálogo usado
   por la pantalla de aumentos.
-- Cosméticos: crea datos `DatosCosmetico` y añádelos al catálogo de Tienda.
+- **Cosméticos**: crea datos `DatosCosmetico` y añádelos al catálogo de Tienda.
 
-## Pantallas
+---
+
+## 🖼️ Pantallas
 
 | Escena | Función |
 |---|---|
@@ -244,15 +301,31 @@ Para crear contenido:
 | `Configuracion` | Sonido, vibración, calidad, velocidad, nombres y borrado de progreso. |
 | `Creditos` | Créditos del equipo y de los recursos usados. |
 
-![Menú principal](Docs/capturas/menu.png)
-![Selección de modo](Docs/capturas/modo.png)
-![Lobby](Docs/capturas/lobby.png)
-![Combate](Docs/capturas/combate.png)
-![Pantalla de cambio de dispositivo](Docs/capturas/pasa_dispositivo.png)
-![Tienda](Docs/capturas/tienda.png)
-![Resultados](Docs/capturas/resultados.png)
+<div align="center">
 
-## Monetización
+<table>
+  <tr>
+    <td width="33%"><img src="Docs/capturas/menu.png" alt="Menú" /><br/><sub><b>Menú principal</b></sub></td>
+    <td width="33%"><img src="Docs/capturas/modo.png" alt="Modo" /><br/><sub><b>Selección de modo</b></sub></td>
+    <td width="33%"><img src="Docs/capturas/lobby.png" alt="Lobby" /><br/><sub><b>Lobby</b></sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="Docs/capturas/combate.png" alt="Combate" /><br/><sub><b>Combate</b></sub></td>
+    <td width="33%"><img src="Docs/capturas/pasa_dispositivo.png" alt="Pasa el dispositivo" /><br/><sub><b>Pasa el dispositivo</b></sub></td>
+    <td width="33%"><img src="Docs/capturas/resultados.png" alt="Resultados" /><br/><sub><b>Resultados</b></sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="Docs/capturas/tienda.png" alt="Tienda" /><br/><sub><b>Tienda</b></sub></td>
+    <td width="33%"><img src="Docs/capturas/perfil.png" alt="Perfil" /><br/><sub><b>Perfil</b></sub></td>
+    <td width="33%"><img src="Docs/capturas/config.png" alt="Configuración" /><br/><sub><b>Configuración</b></sub></td>
+  </tr>
+</table>
+
+</div>
+
+---
+
+## 💰 Monetización
 
 La monetización actual tiene dos componentes: anuncios con Unity Ads y una
 compra no consumible para quitarlos.
@@ -300,7 +373,9 @@ se puede ejecutar desde el menú contextual del componente `Tienda`:
 reserva no cambia al comprar o resetear anuncios, para que el contenido no salte
 de posición.
 
-## Entrada y guardado
+---
+
+## 💾 Entrada y guardado
 
 - El proyecto usa el **Input System**; `ProjectSettings` tiene activo el nuevo
   sistema de entrada.
@@ -312,7 +387,9 @@ de posición.
 - **Borrar progreso** conserva los ajustes y los nombres, y borra el oro y los
   cosméticos locales. No debe confundirse con restaurar compras de la tienda.
 
-## Estructura del proyecto
+---
+
+## 📁 Estructura del proyecto
 
 ```text
 Assets/
@@ -332,10 +409,14 @@ Packages/
 ProjectSettings/
   EditorBuildSettings.asset
   ProjectSettings.asset
-Docs/capturas/           Capturas de las pantallas y mecánicas
+Docs/
+  capturas/              Capturas de las pantallas y mecánicas
+  RiftDeck_Poster_A1.pdf, RiftDeck_Presentacion.pdf, RiftDeck_Reporte_IEEE.pdf
 ```
 
-## Pruebas recomendadas
+---
+
+## ✅ Pruebas recomendadas
 
 1. Desde `Menu`, iniciar Duelo y completar turnos de ambos jugadores. Confirmar
    que la mano queda bloqueada mientras está visible **Pasa el dispositivo**.
@@ -355,8 +436,27 @@ Docs/capturas/           Capturas de las pantallas y mecánicas
    nombre, pulsar **BUSCAR PARTIDA** en ambos y confirmar que se emparejan, entran
    al Lobby con la **misma semilla** y el mismo enemigo, y que el nombre aparece.
 
-## Recursos y licencias
+---
+
+## 📜 Recursos y licencias
 
 Parte del arte procede de paquetes de terceros. Revisa las licencias y
 atribuciones correspondientes antes de redistribuir el proyecto o sus recursos
 por separado.
+
+---
+
+## 👥 Equipo
+
+**Grupo 9** — Desarrollo de Aplicaciones para Dispositivos Móviles
+Universidad Nacional de Colombia · Diciembre de 2026
+
+- Stiven Aguirre Granada
+- Sergio Alejandro Reita Serrano
+- Cristian Javier Medina Barrios
+
+<div align="center">
+
+_Misma suerte. Mejor estrategia._
+
+</div>
