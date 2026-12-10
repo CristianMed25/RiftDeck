@@ -72,6 +72,7 @@ namespace RiftDeck.UI
         [SerializeField] TMP_Text nombreJ1;
         [SerializeField] TMP_Text nombreJ2;
         [SerializeField] TMP_Text marcador;
+        [SerializeField] RectTransform botonesNavegacion;
         [Header("Recompensa de oro")]
         [SerializeField] UnityEngine.UI.Button botonDuplicarOro;
         [SerializeField] TMP_Text textoBotonDuplicar;
@@ -122,6 +123,7 @@ namespace RiftDeck.UI
             var j2 = ResultadoPartida.HayPartida ? ResultadoPartida.PuntosJ2 : new[] { 2180, 2600, 2870, 3050 };
             if (ResultadoPartida.HayPartida) ResultadoPartida.CobrarOro();
 
+            OrganizarTabla(Mathf.Min(filas.Length - 1, Mathf.Max(j1.Length, j2.Length)));
             int rondasJ1 = 0, rondasJ2 = 0, totalJ1 = 0, totalJ2 = 0;
             for (int i = 0; i < filas.Length; i++)
             {
@@ -161,6 +163,54 @@ namespace RiftDeck.UI
 
             ActualizarBotonDuplicarOro();
             StartCoroutine(Parpadear());
+        }
+
+        void OrganizarTabla(int rondasVisibles)
+        {
+            if (filas == null || filas.Length < 2 || filas[0].etiqueta == null
+                || filas[1].etiqueta == null || filas[filas.Length - 1].etiqueta == null)
+            {
+                Debug.LogError("PantallaResultados: las filas de la tabla no están asignadas correctamente.", this);
+                return;
+            }
+
+            var primeraFila = filas[0].etiqueta.transform.parent as RectTransform;
+            var siguienteFila = filas[1].etiqueta.transform.parent as RectTransform;
+            var filaTotal = filas[filas.Length - 1].etiqueta.transform.parent as RectTransform;
+            var tabla = primeraFila != null ? primeraFila.parent as RectTransform : null;
+            if (primeraFila == null || siguienteFila == null || filaTotal == null || tabla == null)
+            {
+                Debug.LogError("PantallaResultados: no se pudo resolver el layout de la tabla.", this);
+                return;
+            }
+
+            rondasVisibles = Mathf.Clamp(rondasVisibles, 0, filas.Length - 1);
+            float separacion = Mathf.Abs(siguienteFila.anchoredPosition.y - primeraFila.anchoredPosition.y);
+            if (separacion <= 0f) separacion = primeraFila.rect.height;
+
+            for (int i = 0; i < filas.Length - 1; i++)
+            {
+                var fila = filas[i].etiqueta.transform.parent as RectTransform;
+                if (fila == null) continue;
+                fila.anchoredPosition = new Vector2(
+                    fila.anchoredPosition.x,
+                    primeraFila.anchoredPosition.y - separacion * i);
+            }
+
+            filaTotal.anchoredPosition = new Vector2(
+                filaTotal.anchoredPosition.x,
+                primeraFila.anchoredPosition.y - separacion * rondasVisibles);
+            float altoTabla = Mathf.Abs(filaTotal.anchoredPosition.y)
+                + filaTotal.rect.height * 0.5f + 10f;
+            tabla.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, altoTabla);
+
+            if (botonesNavegacion != null)
+            {
+                botonesNavegacion.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, tabla.rect.width);
+                botonesNavegacion.anchoredPosition = new Vector2(
+                    botonesNavegacion.anchoredPosition.x,
+                    tabla.anchoredPosition.y - altoTabla - 12f);
+            }
         }
 
         void OnEnable()
@@ -261,11 +311,11 @@ namespace RiftDeck.UI
             fila.etiqueta.text = etiqueta;
             fila.puntosJ1.text = a.ToString("N0", Colombia);
             fila.puntosJ2.text = b.ToString("N0", Colombia);
-            // el que gana la fila va en Oro; el marcador del medio dice quién (no solo el color)
+            // El marcador central identifica al ganador sin repetir su nombre y saturar la fila.
             fila.puntosJ1.color = a > b ? PaletaUI.Oro : PaletaUI.Blanco;
             fila.puntosJ2.color = b > a ? PaletaUI.Oro : PaletaUI.Blanco;
             int quien = a == b ? 0 : a > b ? 1 : 2;
-            fila.quien.text = quien == 0 ? "=" : Ajustes.NombreCorto(quien).ToUpperInvariant();
+            fila.quien.text = quien == 0 ? "=" : $"J{quien}";
             fila.quien.color = quien == 0 ? PaletaUI.Suave : PaletaUI.DeJugador(quien);
         }
 
