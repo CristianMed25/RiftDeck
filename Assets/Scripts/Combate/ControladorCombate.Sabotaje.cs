@@ -67,11 +67,11 @@ namespace RiftDeck.Combate
         string PuedeColocar(Enfrentamiento e, CardView v)
         {
             if (ocupado) return "Espera";
-            if (Rival.Terminado) return "El rival ya terminó su piso";
+            if (!EnLinea && Rival.Terminado) return "El rival ya terminó su piso";
             if (e.colocoEsteTurno) return "Solo 1 sabotaje por turno";
             if (ColocadosPor(Rival, e.jugador) >= MaxBocaAbajo) return $"Máximo {MaxBocaAbajo} boca abajo";
             if (CostoSabotaje(e, v) > e.mana.Reserva) return "Se paga con la reserva";
-            if (v.Carta.sabotaje == TipoSabotaje.CargaSecreta && Guardadas(Rival).childCount == 0) return "El rival no tiene cartas guardadas";
+            if (!EnLinea && v.Carta.sabotaje == TipoSabotaje.CargaSecreta && Guardadas(Rival).childCount == 0) return "El rival no tiene cartas guardadas";
             return null;
         }
 
@@ -149,12 +149,13 @@ namespace RiftDeck.Combate
         IEnumerator SabotajeGratis(Enfrentamiento e)
         {
             var rival = Rival;
-            if (rival.Terminado || cartasSabotaje == null || cartasSabotaje.Length == 0) yield break;
+            if ((!EnLinea && rival.Terminado) || cartasSabotaje == null || cartasSabotaje.Length == 0) yield break;
             var l = new List<CartaSO>(cartasSabotaje);
             l.RemoveAll(c => c == null || c.sabotaje == TipoSabotaje.CeboElemental);
             if (l.Count == 0) yield break;
             var carta = l[e.azar.Next(l.Count)];
-            if (carta.sabotaje == TipoSabotaje.CargaSecreta)
+            if (EnLinea) MandarSabotaje(carta, null);
+            else if (carta.sabotaje == TipoSabotaje.CargaSecreta)
             {
                 var c = EsconderCarga(rival, e.azar);
                 if (c == null) yield break;
@@ -182,8 +183,8 @@ namespace RiftDeck.Combate
                 foreach (var id in Nucleo) ops.Add((tiposDano?.Buscar(id)?.nombre ?? id, tiposDano != null ? tiposDano.ColorDe(id) : Color.white));
                 ops.Add(("Cancelar", PaletaUI.Hueco));
                 int k = -1;
-                yield return Decidir(e.jugador, fin => p.Mostrar("CEBO ELEMENTAL", "Elige el elemento",
-                    "La primera carta de ese elemento que juegue el rival curará a su bicho este turno.", null, ops, fin), i => k = i);
+                yield return p.Mostrar("CEBO ELEMENTAL", "Elige el elemento",
+                    "La primera carta de ese elemento que juegue el rival curará a su bicho este turno.", null, ops, i => k = i);
                 if (k < 0 || k >= Nucleo.Length) { ocupado = false; Refrescar(); yield break; }
                 elemento = Nucleo[k];
             }
@@ -192,16 +193,20 @@ namespace RiftDeck.Combate
             e.colocoEsteTurno = true;
             Sonar("sabotaje");
             string carga = null;
-            if (carta.sabotaje == TipoSabotaje.CargaSecreta) carga = EsconderCarga(Rival, e.azar);
+            if (EnLinea) MandarSabotaje(carta, elemento);
+            else if (carta.sabotaje == TipoSabotaje.CargaSecreta) carga = EsconderCarga(Rival, e.azar);
             else Rival.sabotajes.Add(new SabotajeColocado { carta = carta, puestoPor = e.jugador, elemento = elemento });
             marcadas.Remove(vista);
             e.descarte.Add(carta);
             manoCartas.Descartar(vista);
-            // lo que se colocó solo lo ve quien lo puso
-            if (p != null && EsMio(e.jugador))
+            if (p != null)
             {
                 int ok = 0;
-                string pie = carga == CargaSellada
+                string pie = EnLinea
+                    ? (carta.sabotaje == TipoSabotaje.CargaSecreta
+                        ? $"Se esconde en una carta guardada de {Ajustes.NombreCorto(Rival.jugador)}. No sabrá cuál es."
+                        : $"{Ajustes.NombreCorto(Rival.jugador)} lo tiene boca abajo en su pantalla, pero no sabe cuál es.")
+                    : carga == CargaSellada
                     ? $"La Antimagia de {Ajustes.NombreCorto(Rival.jugador)} la anuló."
                     : carga != null
                     ? $"Escondida en una carta de {Ajustes.NombreCorto(Rival.jugador)}: si la juega, {TextoCarga(carga)}. No sabrá cuál es."
@@ -284,9 +289,8 @@ namespace RiftDeck.Combate
                 ops.Add(("Aceptar", PaletaUI.Rosa));
                 string efecto = s.carta.descripcion + (s.elemento != null ? $"\nElemento: {catalogo.Nombre(s.elemento)}." : "");
                 string ayuda = respuestas.Count > 0 ? "\n\nPuedes responder con UNA carta Rápida: se resuelve primero." : "\n\nNo tienes respuestas Rápidas.";
-                yield return Decidir(e.jugador, fin => p.Mostrar("¡SABOTAJE!", $"{Ajustes.NombreCorto(s.puestoPor)} te lo dejó boca abajo",
-                    s.carta.nombreCarta.ToUpperInvariant() + "\n" + efecto + ayuda, mazoInicializador.Crear(s.carta), ops, fin), i => elegido = i);
-                if (!EsMio(e.jugador) && panelEnemigo != null) panelEnemigo.Texto($"¡{s.carta.nombreCarta.ToUpperInvariant()}!", PaletaUI.Rosa);
+                yield return p.Mostrar("¡SABOTAJE!", $"{Ajustes.NombreCorto(s.puestoPor)} te lo dejó boca abajo",
+                    s.carta.nombreCarta.ToUpperInvariant() + "\n" + efecto + ayuda, mazoInicializador.Crear(s.carta), ops, i => elegido = i);
             }
             else elegido = respuestas.Count;
 
@@ -302,8 +306,8 @@ namespace RiftDeck.Combate
                 if (r.Carta.respuesta == TipoRespuesta.Reflejo)
                 {
                     // vuelve boca abajo al lado de quien lo puso
-                    var otro = peleas[s.puestoPor - 1];
-                    otro.sabotajes.Add(new SabotajeColocado { carta = s.carta, puestoPor = e.jugador, elemento = s.elemento });
+                    if (EnLinea) MandarSabotaje(s.carta, s.elemento);
+                    else peleas[s.puestoPor - 1].sabotajes.Add(new SabotajeColocado { carta = s.carta, puestoPor = e.jugador, elemento = s.elemento });
                     if (panelEnemigo != null) panelEnemigo.Texto("¡REFLEJADO!", PaletaUI.Menta);
                 }
                 else if (panelEnemigo != null) panelEnemigo.Texto("¡DISIPADO!", PaletaUI.Menta);
@@ -399,7 +403,7 @@ namespace RiftDeck.Combate
             foreach (var m in mios) lista += $"· {m.carta.nombreCarta}{(m.elemento != null ? " (" + catalogo.Nombre(m.elemento) + ")" : "")}\n";
             lista += $"\nTú tienes {encima} boca abajo encima.";
             var p = Pantalla();
-            if (p != null && EsMio(e.jugador))
+            if (p != null)
             {
                 int ok = 0;
                 yield return p.Mostrar("PREVISIÓN", $"Tus cartas en el lado de {Ajustes.NombreCorto(Rival.jugador)}", lista, null,
