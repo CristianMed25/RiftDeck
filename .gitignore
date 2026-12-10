@@ -54,6 +54,9 @@ desktop.ini
 # Soluciones generadas por Unity
 *.slnx
 
+# Temporales y recuperación de Unity
+.utmp/
+
 # Configuración Claude
 .claude/
 
