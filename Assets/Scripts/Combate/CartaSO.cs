@@ -25,6 +25,8 @@ namespace RiftDeck.Combate
         [Min(0)] public int cantidad;
         [TextArea] public string descripcion;
         public Sprite spriteIlustracion;
+        [Tooltip("Ícono del centro para las cartas que no hacen daño (robar, reserva, sabotaje…). Vacío = el del tipo de daño")]
+        public Sprite iconoCentro;
         [Header("Especiales (aumentos, Fase 10b)")]
         [Tooltip("En cuántos golpes se reparte el daño (armas). El primero suma eslabón; el resto va como Ráfaga")]
         [Min(1)] public int disparos = 1;

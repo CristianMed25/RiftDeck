@@ -26,6 +26,7 @@ MonoBehaviour:
   cantidad: 3
   descripcion: Roba 3 cartas.
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: 31ac4425b1596f143b6ab08e68247d8c, type: 3}
   disparos: 1
   compuestos: []
   especial: 

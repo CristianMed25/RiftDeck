@@ -26,6 +26,7 @@ MonoBehaviour:
   cantidad: 2
   descripcion: 'Al empezar el turno del rival: le quema 2 cartas al azar de la mano.'
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: b4263344ff017f248a9317bb9dfada4a, type: 3}
   disparos: 1
   compuestos: []
   especial: 

@@ -28,7 +28,6 @@ namespace RiftDeck.Combate
         // Valores ajustados el 9 dic (provisionales)
         const double FiloPct = 15, EspecialistaPct = 30, TodoONadaPct = 20;
         const int TodoONadaMax = 5;
-        const int ArmasRaawr = 3;
         const float ProhibidoBase = 0.125f, ProhibidoPaso = 0.025f, ProhibidoTope = 0.25f;
 
         List<CalidadAumento> calidades;
@@ -53,32 +52,42 @@ namespace RiftDeck.Combate
         /// <summary>Calidad de la oferta n (0..total−1): plata y oro al azar, la última prismática.</summary>
         CalidadAumento CalidadDe(int n, int total)
         {
-            if (total == 1) return CalidadAumento.Oro;
+            // cualquier oferta puede ser prismática (20 %); la última lo es siempre
             if (calidades == null)
             {
                 var rng = new System.Random(ModoPartida.Flujo("calidades"));
                 calidades = new List<CalidadAumento>();
-                for (int i = 0; i < total - 1; i++) calidades.Add(i % 2 == 0 ? CalidadAumento.Plata : CalidadAumento.Oro);
-                for (int i = calidades.Count - 1; i > 0; i--) { int k = rng.Next(i + 1); (calidades[i], calidades[k]) = (calidades[k], calidades[i]); }
+                for (int i = 0; i < total - 1; i++)
+                {
+                    double r = rng.NextDouble();
+                    calidades.Add(r < ProbPrismatica ? CalidadAumento.Prismatico : r < ProbPrismatica + (1 - ProbPrismatica) / 2 ? CalidadAumento.Plata : CalidadAumento.Oro);
+                }
                 calidades.Add(CalidadAumento.Prismatico);
             }
             return calidades[Mathf.Clamp(n, 0, calidades.Count - 1)];
         }
 
         /// <summary>Las 3 opciones de la oferta n: de su calidad; si no alcanzan, se completan con oro.</summary>
+        const double ProbPrismatica = 0.2;
+
+        /// <summary>Los aumentos que ya salieron en una oferta no se repiten (con 4 prismáticos, la 2.ª oferta prismática se completa con Oro).</summary>
+        readonly HashSet<DatosAumento> yaOfrecidos = new HashSet<DatosAumento>();
+
         List<DatosAumento> Opciones(int n, CalidadAumento calidad)
         {
             var rng = new System.Random(ModoPartida.Flujo("aumentos") + n * 7919);
             var de = new List<DatosAumento>();
             var resto = new List<DatosAumento>();
             foreach (var a in catalogoAumentos)
-                if (a != null) (a.calidad == calidad ? de : resto).Add(a);
+                if (a != null && !yaOfrecidos.Contains(a)) (a.calidad == calidad ? de : resto).Add(a);
             void Barajar(List<DatosAumento> l) { for (int i = l.Count - 1; i > 0; i--) { int k = rng.Next(i + 1); (l[i], l[k]) = (l[k], l[i]); } }
             Barajar(de); Barajar(resto);
             resto.Sort((x, y) => (y.calidad == CalidadAumento.Oro ? 1 : 0).CompareTo(x.calidad == CalidadAumento.Oro ? 1 : 0));
             var l3 = new List<DatosAumento>(de);
             foreach (var a in resto) if (l3.Count < 3) l3.Add(a);
-            return l3.GetRange(0, Mathf.Min(3, l3.Count));
+            var elegidas = l3.GetRange(0, Mathf.Min(3, l3.Count));
+            foreach (var a in elegidas) yaOfrecidos.Add(a);
+            return elegidas;
         }
 
         /// <summary>Oferta n: los dos eligen de las mismas 3 (J1 primero).</summary>
@@ -105,19 +114,16 @@ namespace RiftDeck.Combate
             switch (a.id)
             {
                 case "rapido": e.mana.Paso = 2; break;
-                case "raawr": AgregarArmas(e); break;
+                case "raawr": DarArsenal(e); break;
             }
         }
 
-        /// <summary>RAAWRMERICA: 3 de las 6 armas al mazo (las mismas para los dos, por semilla).</summary>
-        void AgregarArmas(Enfrentamiento e)
+        /// <summary>RAAWRMERICA: la carta del Arsenal entra ya a la mano guardada (no se quema ni se descarta).</summary>
+        void DarArsenal(Enfrentamiento e)
         {
-            if (cartasArma == null) return;
-            var l = new List<CartaSO>(cartasArma);
-            l.RemoveAll(c => c == null);
-            var rng = new System.Random(ModoPartida.Flujo("armas"));
-            for (int i = l.Count - 1; i > 0; i--) { int k = rng.Next(i + 1); (l[i], l[k]) = (l[k], l[i]); }
-            for (int i = 0; i < Mathf.Min(ArmasRaawr, l.Count); i++) e.mazo.Insert(e.barajador.Next(e.mazo.Count + 1), l[i]);
+            if (especiales == null) return;
+            if (e == Actual) AsegurarArsenal(e);
+            else manoCartas.Guardar(new List<CardView> { NuevaArsenal(e) }, Guardadas(e));
         }
 
         /// <summary>Al empezar el turno: Alcancía y Hechizos prohibidos.</summary>
@@ -125,10 +131,14 @@ namespace RiftDeck.Combate
         {
             if (e.Aumento("ahorro")) e.mana.SumarReserva(1);
             if (!e.Aumento("prohibidos") || cartasProhibidas == null || cartasProhibidas.Length < 6) return;
-            if (e.azar.NextDouble() < e.probProhibido)
+            // si el turno anterior no salió ninguno, este sale seguro (y con 30 % es uno de los grandes)
+            bool seguro = e.prohibidoFallo;
+            if (seguro || e.azar.NextDouble() < e.probProhibido)
             {
-                // en el tope sale uno de los grandes: el 5 (85 %) o el 6 (15 %)
-                int i = e.probProhibido >= ProhibidoTope ? (e.azar.NextDouble() < 0.85 ? 4 : 5) : e.azar.Next(4);
+                bool grande = e.probProhibido >= ProhibidoTope || (seguro && e.azar.NextDouble() < 0.3);
+                // los grandes: el 5 (85 %) o el 6, Cataclismo (15 %)
+                int i = grande ? (e.azar.NextDouble() < 0.85 ? 4 : 5) : e.azar.Next(4);
+                e.prohibidoFallo = false;
                 var c = cartasProhibidas[i];
                 if (c != null)
                 {
@@ -137,7 +147,11 @@ namespace RiftDeck.Combate
                 }
                 e.probProhibido = ProhibidoBase;
             }
-            else e.probProhibido = Mathf.Min(ProhibidoTope, e.probProhibido + ProhibidoPaso);
+            else
+            {
+                e.probProhibido = Mathf.Min(ProhibidoTope, e.probProhibido + ProhibidoPaso);
+                e.prohibidoFallo = true;
+            }
         }
 
         /// <summary>Todo o nada: jugar toda la mano o pasar sin jugar suma +20 % acumulable.</summary>

@@ -48,6 +48,10 @@ namespace RiftDeck.Combate
         public bool turnoPreparado;
         /// <summary>Antimagia: el próximo sabotaje que se active contra este jugador se anula.</summary>
         public bool sellado;
+        /// <summary>Caballero: turnos seguidos con escudo y turnos que le faltan para poder volver a bloquear.</summary>
+        public int bloqueosSeguidos, enfriamientoBloqueo;
+        /// <summary>Hechizos prohibidos: el turno anterior no salió ninguno (este sale seguro).</summary>
+        public bool prohibidoFallo;
         /// <summary>Tríos de arcanos de sabotaje: los sabotajes cuestan esto menos de reserva.</summary>
         public int descuentoSabotaje;
         public string rachaTipo;

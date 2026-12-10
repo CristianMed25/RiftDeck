@@ -206,6 +206,7 @@ namespace RiftDeck.Combate
                 e.mana.NuevoEnemigo();
                 e.turno = 0;
                 e.turnoPreparado = false;
+                e.bloqueosSeguidos = e.enfriamientoBloqueo = 0;
                 e.muerto = e.sinTurnos = false;
                 // Solo: J2 no juega (su lado queda terminado desde el principio)
                 if (ModoPartida.Solo && e.jugador == 2) e.sinTurnos = true;
@@ -404,6 +405,7 @@ namespace RiftDeck.Combate
             var noEntra = NoEntraEnZona(vista, e);
             if (noEntra != null) { MostrarAviso(noEntra); return; }
             if (carta.categoria == CategoriaCarta.Utilidad) { StartCoroutine(JugarUtilidad(vista)); return; }
+            if (EsArma(vista)) { StartCoroutine(CargarArma(vista)); return; }
             if (carta.velocidad == Velocidad.Rafaga && !Generada(vista)) { StartCoroutine(JugarRafaga(vista)); return; }
             manoCartas.MoverAZona(vista);
             Refrescar();
@@ -420,9 +422,10 @@ namespace RiftDeck.Combate
 
         static string IdTipo(TipoDano t) => TiposDanoUtil.Id(t);
 
-        CartaDano ADano(CardView v, bool critico)
+        CartaDano ADano(CardView v, bool critico) => ADano(v.Carta, v, critico);
+
+        CartaDano ADano(CartaSO c, CardView v, bool critico)
         {
-            var c = v.Carta;
             var d = new CartaDano { nombre = c.nombreCarta, valorBase = c.valorBase, critico = critico, origen = v, rafaga = c.velocidad == Velocidad.Rafaga };
             if (c.EsFisica) d.fisico = IdTipo(c.tipoDano);
             else if (c.compuestos == null || c.compuestos.Length == 0) d.elementos.Add(IdTipo(c.tipoDano));
@@ -746,7 +749,7 @@ namespace RiftDeck.Combate
             if (c.Carta == null) return false;
             if (c.Carta.categoria == CategoriaCarta.Sabotaje) return PuedeColocar(e, c) == null;
             if (c.Carta.categoria == CategoriaCarta.Respuesta) return c.Carta.respuesta == TipoRespuesta.Prevision && CostoDe(c) <= disponible;
-            if (c.Datos.Es(DatosCarta.Arsenal) && e.arsenal.Count < ArmasParaArsenal) return false;
+            if (c.Datos.Es(DatosCarta.Arsenal) && e.arsenal.Count == 0) return false;
             if (c.Carta.categoria == CategoriaCarta.Utilidad) return CostoDe(c) <= disponible;
             return CostoDe(c) <= disponible;
         }

@@ -26,6 +26,7 @@ MonoBehaviour:
   cantidad: 1
   descripcion: Quema 1 carta de tu mano (la eliges) y roba 2.
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: b0150e38d8973ac41a9832a68078cf60, type: 3}
   disparos: 1
   compuestos: []
   especial: 

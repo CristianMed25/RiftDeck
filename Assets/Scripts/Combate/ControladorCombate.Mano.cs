@@ -75,7 +75,10 @@ namespace RiftDeck.Combate
             // las que acaban de entrar todavía no están en el layout: cuentan igual
             int sobran = mano.Count - CapacidadDe(e);
             if (sobran <= 0) return;
-            var quemar = mano.GetRange(0, sobran);
+            // el Arsenal no se quema: se queman las más viejas de las demás
+            var quemables = mano.FindAll(v => !EsArsenal(v));
+            var quemar = quemables.GetRange(0, Mathf.Min(sobran, quemables.Count));
+            if (quemar.Count == 0) return;
             QuemarCartas(e, quemar);
             MostrarAviso($"¡Mano llena! Se queman {sobran} carta{(sobran > 1 ? "s" : "")}");
         }
@@ -83,13 +86,14 @@ namespace RiftDeck.Combate
         /// <summary>Quema cartas de la mano: salen del mazo hasta el próximo piso.</summary>
         void QuemarCartas(Enfrentamiento e, List<CardView> cartas)
         {
+            cartas.RemoveAll(EsArsenal);
             foreach (var v in cartas)
             {
                 if (v == null) continue;
                 marcadas.Remove(v);
                 if (v.Datos.EsArcano) e.arcanos.Remove(v.Datos.arcano - 1);
                 else if (v.Datos.Es(DatosCarta.Arsenal)) { }
-                else if (v.Carta != null && !Generada(v) && v.Carta.especial != "prohibido") e.agotadas.Add(v.Carta);
+                else if (v.Carta != null && !Generada(v) && !EsArma(v) && v.Carta.especial != "prohibido") e.agotadas.Add(v.Carta);
             }
             manoCartas.Quemar(cartas);
             Sonar("quemar");
@@ -107,7 +111,7 @@ namespace RiftDeck.Combate
         /// <summary>El jugador toca n cartas de su mano (sin contar las excluidas); al llegar a n se llama fin.</summary>
         bool EmpezarSeleccion(int n, string motivo, ICollection<CardView> excluir, Action<List<CardView>> fin)
         {
-            int disponibles = manoCartas.CartasEnMano().FindAll(v => excluir == null || !excluir.Contains(v)).Count;
+            int disponibles = manoCartas.CartasEnMano().FindAll(v => !EsArsenal(v) && (excluir == null || !excluir.Contains(v))).Count;
             if (disponibles < n) { MostrarAviso($"Necesitas {n} carta{(n > 1 ? "s" : "")} en la mano para quemar"); return false; }
             seleccion = new List<CardView>();
             seleccionNecesita = n;
@@ -133,6 +137,7 @@ namespace RiftDeck.Combate
         void TocarEnSeleccion(CardView v)
         {
             if (manoCartas.EnZona(v)) return;
+            if (EsArsenal(v)) { MostrarAviso("El Arsenal no se puede quemar"); return; }
             if (seleccion.Contains(v)) { seleccion.Remove(v); v.Marcar(false); AvisoSeleccion(); return; }
             seleccion.Add(v);
             v.Marcar(true);

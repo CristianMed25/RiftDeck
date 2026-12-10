@@ -26,6 +26,7 @@ MonoBehaviour:
   cantidad: 3
   descripcion: 'Al empezar el turno del rival: 3 cartas al azar de su mano cuestan +1 hasta jugarlas.'
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: 964f729f03030f549a940f3ba4a07a99, type: 3}
   disparos: 1
   compuestos: []
   especial: 

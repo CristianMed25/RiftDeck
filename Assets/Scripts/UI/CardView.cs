@@ -157,6 +157,12 @@ namespace RiftDeck.UI
                 dano.text = "";
                 franja.color = carta.categoria == CategoriaCarta.Sabotaje ? PaletaUI.Rosa
                     : carta.categoria == CategoriaCarta.Utilidad ? PaletaUI.Oro : PaletaUI.Menta;
+                if (carta.iconoCentro != null)
+                {
+                    icono.enabled = true;
+                    icono.sprite = carta.iconoCentro;
+                    icono.rectTransform.sizeDelta = carta.iconoCentro.rect.size * EscalaIcono;
+                }
             }
         }
 

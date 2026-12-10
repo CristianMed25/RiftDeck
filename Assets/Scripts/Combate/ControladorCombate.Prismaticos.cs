@@ -12,8 +12,10 @@ namespace RiftDeck.Combate
     /// ManoPoker, LluviaArsenal, Arcanos.asset y el arte de CartasEspeciales del combate viejo.
     /// - Póker: las cartas de ataque que se roban se vuelven cartas de póker (máx. 5 en la zona).
     ///   La mano arma un solo golpe: (fichas) × mult × FactorPoker, del tipo de los palos que puntúan.
-    /// - Arsenal (RAAWR): cada arma jugada se guarda; con 5 o más, la carta Arsenal suelta la lluvia:
-    ///   balas Perforante, misiles Impacto + Explosivo directo y, con las 6 distintas, nuclear Radiactivo.
+    /// - Arsenal (RAAWR): la carta del Arsenal está en la mano desde que se elige el aumento y no se
+    ///   quema. Llega 1 arma por turno; jugar un arma la CARGA al Arsenal (paga su costo, no pega sola).
+    ///   El Arsenal dispara todas las armas cargadas, cada una con sus disparos, y se vacía:
+    ///   1–4 armas ×1, 5+ lluvia de balas ×1.25, 7+ misiles ×1.5 y las 6 distintas, bomba nuclear ×2.5.
     /// - Arcanos: uno por turno (máx. 5 guardados, cuestan 0). Solo: ×2 (A) a su familia en esa jugada
     ///   (maná: +2 de reserva). Tres: trío con +15 % permanente por carta (maná: +1 de reserva por turno).
     /// Las cartas generadas (póker, arcanos, Arsenal) no van al descarte: se crean de nuevo cada vez.
@@ -30,9 +32,10 @@ namespace RiftDeck.Combate
         // Póker ×0.3: una pareja rinde como cartas normales (~7/maná) y las manos altas premian
         // (trío ~50, color ~90, póker ~200). Arsenal: suma de sus armas ×1 (balas), ×1.5 (misiles), ×2.5 (nuclear).
         const double FactorPoker = 0.3;
-        const double ArsenalBalas = 1, ArsenalMisiles = 1.5, ArsenalNuclear = 2.5;
+        const double ArsenalBalas = 1.25, ArsenalMisiles = 1.5, ArsenalNuclear = 2.5;
         const int MaxPokerEnZona = 5;
         const float ProbComodin = 2f / 54f;
+        /// <summary>Desde cuántas armas cargadas cae la lluvia de balas (antes era el mínimo para dispararlo).</summary>
         const int ArmasParaArsenal = 5;
         const int MaxArcanosEnMano = 5, MaxTrios = 5;
         const double BonoTrio = 15, BonoArcanoSolo = 100;
@@ -113,11 +116,56 @@ namespace RiftDeck.Combate
             if (aLaMano) manoCartas.Agregar(NuevoArcano(indice));
         }
 
+        /// <summary>La carta del Arsenal se queda; solo se repinta con las armas cargadas.</summary>
         void RenovarArsenal(Enfrentamiento e)
         {
-            foreach (var v in manoCartas.CartasEnMano().Concat(manoCartas.CartasEnZona()).ToList())
-                if (v.Datos.Es(DatosCarta.Arsenal)) manoCartas.Descartar(v);
-            if (e.arsenal.Count > 0 && especiales != null) manoCartas.Agregar(NuevaArsenal(e));
+            if (especiales == null) return;
+            var todas = manoCartas.CartasEnMano().Concat(manoCartas.CartasEnZona()).ToList();
+            foreach (Transform t in Guardadas(e)) if (t.TryGetComponent<CardView>(out var g)) todas.Add(g);
+            foreach (var v in todas)
+                if (v.Datos.Es(DatosCarta.Arsenal))
+                    v.Bind(DatosCarta.Especial(DatosCarta.Arsenal, 0, "Arsenal", 2, e.arsenal.Count, "impacto"), tiposDano,
+                        especiales.contenidoArsenal, especiales.marcoArsenal, materialPrismatico, true);
+        }
+
+        static bool EsArsenal(CardView v) => v != null && v.Datos.Es(DatosCarta.Arsenal);
+
+        bool EsArma(CardView v) => v != null && v.Carta != null && cartasArma != null && System.Array.IndexOf(cartasArma, v.Carta) >= 0;
+
+        /// <summary>Jugar un arma: paga su costo y se carga al Arsenal (no pega sola ni va al descarte).</summary>
+        IEnumerator CargarArma(CardView vista)
+        {
+            var e = Actual;
+            if (CostoDe(vista) > e.mana.Disponible - CostoZona()) { MostrarAviso("¡No te alcanza el maná!"); yield break; }
+            ocupado = true;
+            int deReserva = e.mana.Pagar(CostoDe(vista));
+            if (deReserva > 0) e.usoReservaEsteTurno = true;
+            e.jugoEsteTurno = true;
+            marcadas.Remove(vista);
+            e.arsenal.Add(System.Array.IndexOf(cartasArma, vista.Carta) + 1);
+            Sonar("bala");
+            manoCartas.Descartar(vista);
+            RenovarArsenal(e);
+            if (panelEnemigo != null) panelEnemigo.Texto($"ARSENAL {e.arsenal.Count}", PaletaUI.Oro);
+            yield return new WaitForSeconds(0.3f);
+            ocupado = false;
+            Refrescar();
+        }
+
+        /// <summary>RAAWR: la carta del Arsenal siempre está en la mano (si se perdió, vuelve).</summary>
+        void AsegurarArsenal(Enfrentamiento e)
+        {
+            if (especiales == null) return;
+            if (manoCartas.CartasEnMano().Exists(EsArsenal) || manoCartas.CartasEnZona().Exists(EsArsenal)) return;
+            manoCartas.Agregar(NuevaArsenal(e));
+        }
+
+        /// <summary>RAAWR: un arma al azar a la mano cada turno.</summary>
+        void DarArma(Enfrentamiento e)
+        {
+            if (cartasArma == null || cartasArma.Length == 0) return;
+            var c = cartasArma[e.azar.Next(cartasArma.Length)];
+            if (c != null) manoCartas.Agregar(mazoInicializador.Crear(c));
         }
 
         // ---------------------------------------------------------------- reglas de la zona
@@ -130,7 +178,7 @@ namespace RiftDeck.Combate
             var zona = manoCartas.CartasEnZona();
             if (v.Datos.EsArcano && Contar(zona, c => c.Datos.EsArcano) >= 3) return "Máximo 3 arcanos";
             if (v.Datos.Es(DatosCarta.Poker) && Contar(zona, c => c.Datos.Es(DatosCarta.Poker)) >= MaxPokerEnZona) return "Máximo 5 cartas de póker";
-            if (v.Datos.Es(DatosCarta.Arsenal) && e.arsenal.Count < ArmasParaArsenal) return $"El Arsenal necesita {ArmasParaArsenal} armas";
+            if (v.Datos.Es(DatosCarta.Arsenal) && e.arsenal.Count == 0) return "El Arsenal está vacío: juega armas para cargarlo";
             return null;
         }
 
@@ -185,27 +233,38 @@ namespace RiftDeck.Combate
         }
 
         /// <summary>La lluvia del Arsenal en golpes: balas, misiles o la bomba.</summary>
+        /// <summary>Multiplicador del Arsenal según cuántas armas tiene cargadas.</summary>
+        static double MultArsenal(IReadOnlyCollection<int> armas) =>
+            LluviaArsenal.NivelDe(armas) == LluviaArsenal.Nivel.Nuclear ? ArsenalNuclear
+            : armas.Count >= 7 ? ArsenalMisiles : armas.Count >= ArmasParaArsenal ? ArsenalBalas : 1;
+
+        /// <summary>El Arsenal dispara cada arma cargada con sus propios disparos (o la bomba, con las 6 distintas).</summary>
         void DanoArsenal(List<CartaDano> l, CardView v, Enfrentamiento e)
         {
-            var nivel = LluviaArsenal.NivelDe(e.arsenal);
-            double suma = e.arsenal.Sum(i => cartasArma != null && i - 1 < cartasArma.Length && cartasArma[i - 1] != null
-                ? cartasArma[i - 1].valorBase : CartasEspeciales.Armas[i - 1].dano);
-            if (nivel == LluviaArsenal.Nivel.Nuclear)
+            double mult = MultArsenal(e.arsenal);
+            if (LluviaArsenal.NivelDe(e.arsenal) == LluviaArsenal.Nivel.Nuclear)
             {
-                var bomba = new CartaDano { nombre = "Bomba nuclear", valorBase = suma * ArsenalNuclear, origen = v };
+                double suma = e.arsenal.Sum(i => cartasArma[i - 1].valorBase);
+                var bomba = new CartaDano { nombre = "Bomba nuclear", valorBase = suma * mult, origen = v };
                 bomba.elementos.Add(CatalogoElementos.Radiactivo);
                 l.Add(bomba);
                 return;
             }
-            bool balas = nivel == LluviaArsenal.Nivel.Balas;
-            int golpes = balas ? 6 : 3;
-            double cada = suma * (balas ? ArsenalBalas : ArsenalMisiles) / golpes;
-            for (int i = 0; i < golpes; i++)
+            bool primero = true;
+            foreach (int i in e.arsenal)
             {
-                var d = new CartaDano { nombre = (balas ? "Bala" : "Misil") + $" {i + 1}/{golpes}", valorBase = cada, origen = v, rafaga = i > 0 };
-                if (balas) d.fisico = CatalogoElementos.Perforante;
-                else { d.fisico = CatalogoElementos.Impacto; d.elementos.Add(CatalogoElementos.Explosivo); }
-                l.Add(d);
+                var arma = cartasArma[i - 1];
+                var d = ADano(arma, v, false);
+                int n = Mathf.Max(1, arma.disparos);
+                for (int k = 0; k < n; k++)
+                {
+                    l.Add(new CartaDano
+                    {
+                        nombre = $"{arma.nombreCarta} {k + 1}/{n}", valorBase = arma.valorBase * mult / n, fisico = d.fisico,
+                        elementos = new List<string>(d.elementos), origen = v, rafaga = !primero,
+                    });
+                    primero = false;
+                }
             }
         }
 
@@ -215,7 +274,7 @@ namespace RiftDeck.Combate
             var poker = zona.FindAll(v => v != null && v.Datos.Es(DatosCarta.Poker));
             if (poker.Count > 0) l.Add(DanoPoker(poker, out _));
             var arsenal = zona.Find(v => v != null && v.Datos.Es(DatosCarta.Arsenal));
-            if (arsenal != null && e.arsenal.Count >= ArmasParaArsenal) DanoArsenal(l, arsenal, e);
+            if (arsenal != null && e.arsenal.Count > 0) DanoArsenal(l, arsenal, e);
         }
 
         string VistaPoker(List<CardView> zona)
@@ -231,7 +290,7 @@ namespace RiftDeck.Combate
         /// <summary>Antes de los golpes: la lluvia del Arsenal.</summary>
         IEnumerator AntesDeGolpes(Enfrentamiento e, List<CardView> zona)
         {
-            if (!zona.Exists(v => v.Datos.Es(DatosCarta.Arsenal)) || e.arsenal.Count < ArmasParaArsenal) yield break;
+            if (!zona.Exists(v => v.Datos.Es(DatosCarta.Arsenal)) || e.arsenal.Count == 0) yield break;
             var nivel = LluviaArsenal.NivelDe(e.arsenal);
             if (panelEnemigo != null) panelEnemigo.Texto(LluviaArsenal.NombreDe(nivel), PaletaUI.Rojo);
             if (lluviaArsenal != null) yield return lluviaArsenal.Lanzar(nivel, e.arsenal.Count);
@@ -241,13 +300,9 @@ namespace RiftDeck.Combate
         IEnumerator DespuesDeJugar(Enfrentamiento e, List<CardView> zona)
         {
             bool cambio = false;
-            if (zona.Exists(v => v.Datos.Es(DatosCarta.Arsenal))) { e.arsenal.Clear(); cambio = true; }
-            if (cartasArma != null)
-                foreach (var v in zona)
-                {
-                    int i = v.Carta != null ? System.Array.IndexOf(cartasArma, v.Carta) : -1;
-                    if (i >= 0) { e.arsenal.Add(i + 1); cambio = true; }
-                }
+            // el Arsenal disparó: se vacía y vuelve a la mano (no se gasta)
+            var disparado = zona.Find(EsArsenal);
+            if (disparado != null) { e.arsenal.Clear(); cambio = true; manoCartas.MoverAMano(disparado); }
             if (cambio) RenovarArsenal(e);
 
             var arcanos = zona.FindAll(v => v.Datos.EsArcano);
@@ -281,24 +336,25 @@ namespace RiftDeck.Combate
         /// <summary>Al empezar el turno: el arcano del turno y la reserva de los tríos de maná.</summary>
         void PrismaticosAlEmpezarTurno(Enfrentamiento e)
         {
+            if (e.Aumento("raawr")) { AsegurarArsenal(e); DarArma(e); }
             if (!e.Aumento("arcanos")) return;
             DarArcano(e, true);
             if (e.manaArcano > 0) e.mana.SumarReserva(e.manaArcano);
         }
 
-        /// <summary>Premio de RAAWR: al matar a su bicho, un arma al azar entra a su mazo.</summary>
+        /// <summary>Premio de RAAWR: al matar a su bicho, un arma al azar se carga gratis al Arsenal.</summary>
         void PremioArma(Enfrentamiento e)
         {
             if (!e.Aumento("raawr") || cartasArma == null || cartasArma.Length == 0) return;
-            var c = cartasArma[e.azar.Next(cartasArma.Length)];
-            if (c != null) e.descarte.Add(c);
+            e.arsenal.Add(e.azar.Next(cartasArma.Length) + 1);
+            RenovarArsenal(e);
         }
 
         /// <summary>Línea corta para el HUD con lo que cuentan los aumentos.</summary>
         string EstadoPrismaticos(Enfrentamiento e)
         {
             var l = new List<string>();
-            if (e.Aumento("raawr")) l.Add($"arsenal {e.arsenal.Count}/{ArmasParaArsenal}");
+            if (e.Aumento("raawr")) l.Add($"arsenal {e.arsenal.Count}");
             if (e.Aumento("arcanos")) l.Add($"tríos {e.trios}/{MaxTrios}");
             return l.Count > 0 ? " · " + string.Join(" · ", l) : "";
         }
@@ -318,8 +374,9 @@ namespace RiftDeck.Combate
             if (d.Es(DatosCarta.Arsenal))
             {
                 var nombres = e.arsenal.Select(i => CartasEspeciales.Armas[i - 1].nombre.ToLowerInvariant());
-                return $"ARSENAL · {e.arsenal.Count}/{ArmasParaArsenal} armas\n{string.Join(", ", nombres)}.\n" +
-                       $"5: balas (perforante) · 7: misiles (explosivo)\nLas 6 distintas: bomba nuclear ({e.arsenal.Distinct().Count()}/6).";
+                string cargadas = e.arsenal.Count == 0 ? "Vacío: juega armas para cargarlo." : string.Join(", ", nombres) + $" (×{MultArsenal(e.arsenal):0.##}).";
+                return $"ARSENAL · cuesta 2 · {e.arsenal.Count} armas cargadas · no se quema\n{cargadas}\n" +
+                       $"Dispara todas. 5+: balas ×1.25 · 7+: misiles ×1.5\nLas 6 distintas: bomba nuclear ×2.5 ({e.arsenal.Distinct().Count()}/6).";
             }
             if (d.EsComodin) return "COMODÍN · cuesta 1\nVale por la carta que mejor complete tu mano de póker.";
             return $"PÓKER · cuesta 1 · {d.dano} fichas\nPalo: {CartasEspeciales.NombresPalo[d.palo]} = {d.tipo}.\nArma la mejor mano (hasta 5 cartas).";

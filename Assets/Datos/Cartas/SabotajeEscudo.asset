@@ -22,5 +22,12 @@ MonoBehaviour:
   categoria: 1
   sabotaje: 5
   respuesta: 0
+  utilidad: 0
+  cantidad: 0
   descripcion: "Cuando el rival juega una carta Lenta de costo 4 o m\xE1s: su bicho gana Barrera."
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: fe2e1a98a435003418fa793282bc3613, type: 3}
+  disparos: 1
+  compuestos: []
+  especial: 
+  quemarAlJugar: 0

@@ -343,7 +343,7 @@ namespace RiftDeck.Combate
                     break;
                 case TipoSabotaje.Saqueo:
                 {
-                    var mano = manoCartas.CartasEnMano();
+                    var mano = manoCartas.CartasEnMano().FindAll(v => !EsArsenal(v));
                     var quemar = new List<CardView>();
                     for (int i = 0; i < Mathf.Max(1, s.carta.cantidad) && mano.Count > 0; i++)
                     {

@@ -26,6 +26,7 @@ MonoBehaviour:
   cantidad: 4
   descripcion: "Al empezar el turno del rival: roba 4 cartas m\xE1s. Si se le llena la mano, se le queman las m\xE1s viejas."
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: b4263344ff017f248a9317bb9dfada4a, type: 3}
   disparos: 1
   compuestos: []
   especial: 

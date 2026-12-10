@@ -16,6 +16,7 @@ namespace RiftDeck.Combate
         const float ProbPorGolpe = 0.15f;
         const float Sangrado = 0.04f;
         const float ProbBloqueo = 0.5f;
+        const int MaxBloqueosSeguidos = 2, EnfriamientoBloqueo = 2;
         const float FallaCeguera = 0.5f, FallaConfusion = 0.5f;
         const float Quemadura = 0.05f, Veneno = 0.04f;
         const float DetonacionExplosiva = 0.2f;
@@ -220,7 +221,16 @@ namespace RiftDeck.Combate
             e.intencionValor = golpe;
             switch (e.enemigo.habilidad)
             {
-                case "bloqueo": if (Tira(e, ProbBloqueo)) e.intencion = Intencion.Protegerse; break;
+                case "bloqueo":
+                    // escudo como mucho 2 turnos seguidos; después, 2 turnos sin poder bloquear
+                    if (e.enfriamientoBloqueo > 0) { e.enfriamientoBloqueo--; e.bloqueosSeguidos = 0; break; }
+                    if (Tira(e, ProbBloqueo))
+                    {
+                        e.intencion = Intencion.Protegerse;
+                        if (++e.bloqueosSeguidos >= MaxBloqueosSeguidos) { e.enfriamientoBloqueo = EnfriamientoBloqueo; e.bloqueosSeguidos = 0; }
+                    }
+                    else e.bloqueosSeguidos = 0;
+                    break;
                 case "fuerte": if (tercero) { e.intencion = Intencion.GolpeFuerte; e.intencionValor = golpe * 2; } break;
                 case "endurece": if (tercero) e.intencion = Intencion.Endurecerse; break;
                 case "cura":

@@ -26,6 +26,7 @@ MonoBehaviour:
   cantidad: 2
   descripcion: 'Quema 2 cartas de tu mano (las eliges): +1 de reserva por cada una.'
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: 71b8e6bc4b56cb94c8a4fc91bfd859f7, type: 3}
   disparos: 1
   compuestos: []
   especial: 

@@ -26,6 +26,7 @@ MonoBehaviour:
   cantidad: 0
   descripcion: "Hechizo r\xE1pido. Destruye los sabotajes boca abajo de tu lado y te protege del pr\xF3ximo que se active contra ti."
   spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: e319975d08c688141b319cd4aad34210, type: 3}
   disparos: 1
   compuestos: []
   especial: 
