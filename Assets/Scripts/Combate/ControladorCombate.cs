@@ -75,10 +75,35 @@ namespace RiftDeck.Combate
                 panelEnemigo.Mostrar(enemigoObjetivo, tiposDano);
                 panelEnemigo.MostrarVida(vidaEnemigoActual, vidaMaximaEnemigo);
             }
+            ConfigurarEfectoCosmetico();
             RobarYPrepararTurno();
             ActualizarMana();
             ActualizarHud(controladorTurnos != null ? controladorTurnos.Partida : null, 1);
             ActualizarRonda();
+        }
+
+        void ConfigurarEfectoCosmetico()
+        {
+            if (panelEnemigo == null) return;
+
+            string id = Inventario.Equipado(CategoriaCosmetico.Efecto);
+            if (string.IsNullOrEmpty(id)) return;
+
+            var cosmetico = CatalogoCosmeticos.Resolver(CategoriaCosmetico.Efecto, id);
+            if (cosmetico == null) return;
+            if (cosmetico.cuadros == null || cosmetico.cuadros.Length == 0)
+            {
+                Debug.LogError($"ControladorCombate: el efecto equipado '{id}' no tiene cuadros de animación.", this);
+                return;
+            }
+            foreach (var cuadro in cosmetico.cuadros)
+                if (cuadro == null)
+                {
+                    Debug.LogError($"ControladorCombate: el efecto equipado '{id}' tiene un cuadro vacío.", this);
+                    return;
+                }
+
+            panelEnemigo.EfectoCosmetico = cosmetico.cuadros;
         }
 
         DatosEnemigo SeleccionarEnemigo()

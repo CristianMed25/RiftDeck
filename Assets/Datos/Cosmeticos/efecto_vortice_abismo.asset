@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: efecto_vortice_abismo
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosCosmetico
   id: efecto_vortice_abismo
-  nombre: "V?rtice Abisal"
+  nombre: "Vórtice Abisal"
   categoria: 2
   precio: 850
   vista: {fileID: 21300000, guid: b4439ab9f44c4d94beb4d01435225717, type: 3}

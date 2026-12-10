@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e855b708c6de425a99d4d98047b83e83, type: 3}
+  m_Name: CatalogoCosmeticos
+  m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.CatalogoCosmeticos
+  cosmeticos:
+  - {fileID: 11400000, guid: 54a4544e1eda44df83a650dc55984dcc, type: 2}
+  - {fileID: 11400000, guid: b3dc9fb058df9ca469031fc637a67a8d, type: 2}
+  - {fileID: 11400000, guid: a8e102b3fbe75114e86617567570bf6e, type: 2}
+  - {fileID: 11400000, guid: e8f27a5667564cc478fe3a4293941cba, type: 2}
+  - {fileID: 11400000, guid: c5b4b108a51e4dd8ac4fea19ba2dbb2a, type: 2}
+  - {fileID: 11400000, guid: 6428990ed61a4931b41e59280826f635, type: 2}
+  - {fileID: 11400000, guid: bd75d92ce02e42f294ae3c9ec3d7d6c6, type: 2}
+  - {fileID: 11400000, guid: 82bcd21f07e2e8f408a9f421fb5307ae, type: 2}
+  - {fileID: 11400000, guid: c54a91068b9d25f498d2be1f91d9b83c, type: 2}
+  - {fileID: 11400000, guid: 176c2ec20c4c703449c20e48a733629a, type: 2}
+  - {fileID: 11400000, guid: dfabdd32438d4a8aaf18bc4124e23a00, type: 2}
+  - {fileID: 11400000, guid: 051780eb10efe0f4696c6ba509cf896a, type: 2}
+  - {fileID: 11400000, guid: a1d4d41758cb4a6b862c9f4271437dff, type: 2}
+  - {fileID: 11400000, guid: 0a1850fa16704ae3b82808f6c02bb07a, type: 2}
+  - {fileID: 11400000, guid: ac48b797281f44b8ac22f9c0e96cab1b, type: 2}
+  - {fileID: 11400000, guid: 6bd03d5e312bb534e91faf6ef8560375, type: 2}
+  - {fileID: 11400000, guid: 4cf4c878e5174fa5afd4c5f7dfe2ec7a, type: 2}
+  - {fileID: 11400000, guid: 1335fd61b0264e1c8dccd5beb5bdb477, type: 2}
+  - {fileID: 11400000, guid: 3ba784b833f74f8dacd7c1e7ef234f66, type: 2}
+  - {fileID: 11400000, guid: 7882fe66ee099f640a81eb465af672be, type: 2}
+  - {fileID: 11400000, guid: b79f0204969bb944f8a2cf48353915a0, type: 2}
+  - {fileID: 11400000, guid: bb38fa2ef41b46deba59ffe334cd40a6, type: 2}

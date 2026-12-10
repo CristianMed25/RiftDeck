@@ -217,6 +217,8 @@ de posición.
 ```text
 Assets/
   Datos/                 Cartas, enemigos, estados, aumentos y cosméticos
+  Resources/
+    Cosmeticos/          Catálogo global; dorsos, tapetes y efectos equipados se aplican en combate
   Scenes/                Las nueve escenas incluidas en Build Settings
   Scripts/
     Combate/             Datos y motor de combate, mazo y controlador

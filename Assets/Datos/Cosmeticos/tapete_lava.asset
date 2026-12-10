@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: tapete_lava
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosCosmetico
   id: tapete_lava
-  nombre: "Tapete Forja Volc?nica"
+  nombre: "Tapete Forja Volcánica"
   categoria: 1
   precio: 800
   vista: {fileID: 21300000, guid: 0376ec5ea8c64f828c86eee1c5177104, type: 3}

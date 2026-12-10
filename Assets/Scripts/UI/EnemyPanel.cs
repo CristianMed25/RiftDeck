@@ -281,6 +281,7 @@ namespace RiftDeck.UI
 
         /// <summary>Sprites de los efectos de golpe (chispa, explosión y la cruz de acierto).</summary>
         public CartasEspeciales Efectos { get; set; }
+        public Sprite[] EfectoCosmetico { get; set; }
 
         /// <summary>El enemigo recibe una jugada de un solo golpe.</summary>
         public void RecibirGolpe(int dano, Color color, bool bloqueado)
@@ -469,7 +470,8 @@ namespace RiftDeck.UI
         IEnumerator MostrarEfecto(Vector2 punto, Efecto efecto)
         {
             var capa = Capa(out var fondo);
-            var cuadros = efecto switch
+            bool usarCosmetico = EfectoCosmetico != null && EfectoCosmetico.Length > 0;
+            var cuadros = usarCosmetico ? EfectoCosmetico : efecto switch
             {
                 Efecto.Bala => Efectos.impacto,
                 Efecto.Fuego => Efectos.fuego,
@@ -477,8 +479,10 @@ namespace RiftDeck.UI
                 Efecto.Rayo => Efectos.rayo,
                 _ => Efectos.explosion,
             };
-            int escala = efecto == Efecto.ExplosionGrande ? 2 : 1;
-            if (cuadros != null && cuadros.Length > 0) StartCoroutine(Cuadros(capa, fondo, cuadros, punto, escala));
+            int escala = usarCosmetico ? 2 : efecto == Efecto.ExplosionGrande ? 2 : 1;
+            float fps = usarCosmetico ? 12f : 24f;
+            if (cuadros != null && cuadros.Length > 0)
+                StartCoroutine(Cuadros(capa, fondo, cuadros, punto, escala, fps));
             bool arma = efecto == Efecto.Bala || efecto == Efecto.Explosion || efecto == Efecto.ExplosionGrande;
             if (!arma || Efectos.hitmarker == null) yield break;
 
@@ -491,14 +495,20 @@ namespace RiftDeck.UI
             Destroy(marca.gameObject);
         }
 
-        IEnumerator Cuadros(Transform capa, RectTransform fondo, Sprite[] cuadros, Vector2 punto, int escala)
+        IEnumerator Cuadros(
+            Transform capa,
+            RectTransform fondo,
+            Sprite[] cuadros,
+            Vector2 punto,
+            int escala,
+            float fps)
         {
             var img = NuevaImagen(capa, fondo, cuadros[0], punto);
             img.rectTransform.sizeDelta = cuadros[0].rect.size * escala;
             foreach (var c in cuadros)
             {
                 img.sprite = c;
-                yield return new WaitForSeconds(1f / 24f);
+                yield return new WaitForSeconds(1f / fps);
             }
             Destroy(img.gameObject);
         }

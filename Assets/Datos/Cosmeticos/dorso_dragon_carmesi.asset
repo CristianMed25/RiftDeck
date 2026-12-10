@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: dorso_dragon_carmesi
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosCosmetico
   id: dorso_dragon_carmesi
-  nombre: "Dorso Drag?n Carmes?"
+  nombre: "Dorso Dragón Carmesí"
   categoria: 0
   precio: 1000
   vista: {fileID: 21300000, guid: 382dd13882704ab293cddbcd56ea6816, type: 3}

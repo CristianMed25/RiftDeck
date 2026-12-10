@@ -89,26 +89,27 @@ namespace RiftDeck.Combate
                 return;
             }
 
+            string equipadoId = Inventario.Equipado(CategoriaCosmetico.Dorso);
             Sprite reverso = reversoPorDefecto;
-            if (dorsos != null && dorsos.Length > 0)
+            if (!string.IsNullOrEmpty(equipadoId))
             {
-                string equipado = Inventario.Equipado(CategoriaCosmetico.Dorso);
-                foreach (var dorso in dorsos)
+                var equipado = CatalogoCosmeticos.Resolver(CategoriaCosmetico.Dorso, equipadoId);
+                if (equipado == null || equipado.vista == null)
                 {
-                    if (dorso != null && dorso.id == equipado)
+                    Debug.LogError(
+                        $"MazoInicializador: no se pudo aplicar el dorso equipado '{equipadoId}'.", this);
+                    return;
+                }
+                reverso = equipado.vista;
+            }
+            else if (reverso == null && dorsos != null && dorsos.Length > 0)
+            {
+                foreach (var dorso in dorsos)
+                    if (dorso != null && dorso.vista != null)
                     {
                         reverso = dorso.vista;
                         break;
                     }
-                }
-
-                if (reverso == null)
-                    foreach (var dorso in dorsos)
-                        if (dorso != null && dorso.vista != null)
-                        {
-                            reverso = dorso.vista;
-                            break;
-                        }
             }
 
             if (reverso == null)

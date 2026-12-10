@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: efecto_corte_carmesi
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosCosmetico
   id: efecto_corte_carmesi
-  nombre: "Corte Carmes?"
+  nombre: "Corte Carmesí"
   categoria: 2
   precio: 950
   vista: {fileID: 21300000, guid: 9e1ff637ebf7422fab27b0ebfd91a90e, type: 3}
