@@ -55,9 +55,21 @@ namespace RiftDeck.UI
             PlayerPrefs.Save();
         }
 
+        /// <summary>En línea cada uno trae su nombre de la sala (null si no hay partida en línea).</summary>
+        static string NombreEnLinea(int jugador)
+        {
+            if (ModoPartida.Jugadores != ModoJugadores.EnLinea || !RiftDeck.Red.SesionOnline.Activa) return null;
+            var n = jugador == 1 ? RiftDeck.Red.SesionOnline.NombreJ1 : RiftDeck.Red.SesionOnline.NombreJ2;
+            if (string.IsNullOrWhiteSpace(n)) return null;
+            n = n.Trim();
+            return n.Length > LargoNombre ? n.Substring(0, LargoNombre) : n;
+        }
+
         /// <summary>Para textos grandes: el nombre propio o "Jugador N".</summary>
         public static string Nombre(int jugador)
         {
+            var red = NombreEnLinea(jugador);
+            if (red != null) return red;
             var propio = NombrePropio(jugador);
             return propio != "" ? propio : "Jugador " + jugador;
         }
@@ -65,6 +77,8 @@ namespace RiftDeck.UI
         /// <summary>Para el HUD y las tablas: el nombre propio o "JN".</summary>
         public static string NombreCorto(int jugador)
         {
+            var red = NombreEnLinea(jugador);
+            if (red != null) return red;
             var propio = NombrePropio(jugador);
             return propio != "" ? propio : "J" + jugador;
         }

@@ -102,7 +102,7 @@ namespace RiftDeck.Combate
             {
                 if (ModoPartida.Solo && e.jugador == 2) continue;
                 DatosAumento elegido = null;
-                yield return pantallaAumentos.Elegir(e.jugador, opciones, n + 1, total, a => elegido = a);
+                yield return ElegirAumento(e, opciones, n + 1, total, a => elegido = a);
                 if (elegido != null) AplicarAumento(e, elegido);
                 Refrescar();
             }

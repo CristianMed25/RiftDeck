@@ -110,6 +110,28 @@ namespace RiftDeck.UI
         public bool EnZona(CardView carta) => carta.transform.parent == zona;
 
         public List<CardView> CartasEnZona() => Cartas(zona);
+
+        /// <summary>El dorso que se usa al repartir (el equipado en la Tienda).</summary>
+        public Sprite DorsoActual => Dorso();
+
+        /// <summary>
+        /// En línea: la mano en el orden en que llegaron las cartas (id) y la zona en el orden
+        /// dado. Así los dos teléfonos queman y eligen "al azar" sobre la misma lista.
+        /// </summary>
+        public void Ordenar(IList<int> ordenZona)
+        {
+            var enMano = CartasEnMano();
+            enMano.Sort((a, b) => a.IdRed.CompareTo(b.IdRed));
+            for (int i = 0; i < enMano.Count; i++) enMano[i].transform.SetSiblingIndex(i);
+            int k = 0;
+            foreach (int id in ordenZona)
+            {
+                var c = CartasEnZona().Find(x => x.IdRed == id);
+                if (c != null) c.transform.SetSiblingIndex(k++);
+            }
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(mano);
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(zona);
+        }
         public List<CardView> CartasEnMano() => Cartas(mano);
 
         public void SolicitarElegir(CardView carta)
@@ -134,6 +156,7 @@ namespace RiftDeck.UI
             foreach (var carta in cartas)
             {
                 if (carta == null) continue;
+                carta.AsignarId();
                 if (carta == inspeccionada) Inspeccionar(null);
                 carta.Mano = null;
                 var antes = carta.Visual.position;
@@ -189,6 +212,7 @@ namespace RiftDeck.UI
         /// <summary>La carta entra a la mano; al final del cuadro se reparten todas las nuevas.</summary>
         public void Agregar(CardView carta)
         {
+            carta.AsignarId();
             carta.Mano = this;
             carta.transform.SetParent(mano, false);
             carta.Esconder();
@@ -198,6 +222,7 @@ namespace RiftDeck.UI
         /// <summary>Vuelve a la mano sin animación de reparto (la mano guardada del turno anterior).</summary>
         public void AgregarSinReparto(CardView carta)
         {
+            carta.AsignarId();
             carta.Mano = this;
             carta.transform.SetParent(mano, false);
             carta.MostrarYa();
@@ -233,9 +258,18 @@ namespace RiftDeck.UI
             carta.Presentar(lienzo.TransformPoint(lienzo.rect.center));
         }
 
+        /// <summary>En línea: al volver a la mano, cada carta va a su lugar por id (igual en los dos teléfonos).</summary>
+        public static bool OrdenPorId { get; set; }
+
         public void MoverAMano(CardView carta)
         {
-            Mover(carta, mano, Mathf.Min(carta.IndiceMano, mano.childCount));
+            int indice = carta.IndiceMano;
+            if (OrdenPorId && carta.IdRed > 0)
+            {
+                indice = 0;
+                foreach (Transform h in mano) if (h.TryGetComponent<CardView>(out var c) && c.IdRed < carta.IdRed) indice++;
+            }
+            Mover(carta, mano, Mathf.Min(indice, mano.childCount));
             carta.SetEnZona(false);
         }
 
@@ -365,6 +399,8 @@ namespace RiftDeck.UI
 
         void Inspeccionar(CardView carta)
         {
+            // en línea: la mano del rival está boca abajo y no se puede mirar
+            if (carta != null && carta.Tapada) carta = null;
             if (inspeccionada == carta) return;
             if (inspeccionada != null) inspeccionada.SetInspeccion(false);
             inspeccionada = carta;

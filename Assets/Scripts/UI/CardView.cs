@@ -59,6 +59,38 @@ namespace RiftDeck.UI
         public RectTransform Raiz => (RectTransform)transform;
         public int IndiceMano { get; set; }
 
+        // ---------- En línea: id estable y carta tapada ----------
+
+        static int siguienteId;
+
+        /// <summary>
+        /// Id de la carta en la partida, igual en los dos teléfonos: se da al entrar a una mano
+        /// (los dos simulan lo mismo en el mismo orden). 0 = todavía no está en ninguna mano.
+        /// </summary>
+        public int IdRed { get; private set; }
+
+        public static void ReiniciarIds() => siguienteId = 0;
+
+        public void AsignarId() { if (IdRed == 0) IdRed = ++siguienteId; }
+
+        /// <summary>En línea, la mano del rival se ve boca abajo (con el dorso equipado).</summary>
+        public bool Tapada { get; private set; }
+
+        public void Tapar(bool tapar, Sprite reverso)
+        {
+            // sin cambio no se toca el dorso (lo usa la vuelta del reparto)
+            if (Tapada == tapar) return;
+            Tapada = tapar;
+            if (dorso == null) return;
+            if (tapar && reverso != null && dorso.sprite != reverso)
+            {
+                dorso.sprite = reverso;
+                dorso.rectTransform.sizeDelta = reverso.rect.size;
+            }
+            if (tapar) dorso.transform.SetAsLastSibling();
+            dorso.gameObject.SetActive(tapar && dorso.sprite != null);
+        }
+
         readonly List<DatosEstado> estados = new List<DatosEstado>();
         public IReadOnlyList<DatosEstado> Estados => estados;
 
@@ -138,7 +170,7 @@ namespace RiftDeck.UI
                 icono.sprite = tipo.icono;
                 icono.rectTransform.sizeDelta = tipo.icono.rect.size * EscalaIcono;
             }
-            if (dorso != null) dorso.gameObject.SetActive(false);
+            if (dorso != null) dorso.gameObject.SetActive(Tapada);
             SetEnZona(false);
             SetJugable(true);
         }
@@ -401,7 +433,7 @@ namespace RiftDeck.UI
             visual.localScale = Vector3.one;
             desplazamiento = desplazamientoObjetivo = Vector2.zero;
             vuelta = 1f;
-            if (dorso != null) dorso.gameObject.SetActive(false);
+            if (dorso != null) dorso.gameObject.SetActive(Tapada);
         }
 
         public void Repartir(Vector3 desde, float retraso, Sprite reverso)
@@ -433,11 +465,11 @@ namespace RiftDeck.UI
             {
                 float k = t / DuracionVuelta;
                 vuelta = Mathf.Abs(Mathf.Cos(k * Mathf.PI));
-                if (conDorso) dorso.gameObject.SetActive(k < 0.5f);
+                if (conDorso) dorso.gameObject.SetActive(k < 0.5f || Tapada);
                 yield return null;
             }
             vuelta = 1f;
-            if (conDorso) dorso.gameObject.SetActive(false);
+            if (conDorso) dorso.gameObject.SetActive(Tapada);
         }
 
         public void Presentar(Vector3 centro)

@@ -182,8 +182,8 @@ namespace RiftDeck.Combate
                 foreach (var id in Nucleo) ops.Add((tiposDano?.Buscar(id)?.nombre ?? id, tiposDano != null ? tiposDano.ColorDe(id) : Color.white));
                 ops.Add(("Cancelar", PaletaUI.Hueco));
                 int k = -1;
-                yield return p.Mostrar("CEBO ELEMENTAL", "Elige el elemento",
-                    "La primera carta de ese elemento que juegue el rival curará a su bicho este turno.", null, ops, i => k = i);
+                yield return Decidir(e.jugador, fin => p.Mostrar("CEBO ELEMENTAL", "Elige el elemento",
+                    "La primera carta de ese elemento que juegue el rival curará a su bicho este turno.", null, ops, fin), i => k = i);
                 if (k < 0 || k >= Nucleo.Length) { ocupado = false; Refrescar(); yield break; }
                 elemento = Nucleo[k];
             }
@@ -197,7 +197,8 @@ namespace RiftDeck.Combate
             marcadas.Remove(vista);
             e.descarte.Add(carta);
             manoCartas.Descartar(vista);
-            if (p != null)
+            // lo que se colocó solo lo ve quien lo puso
+            if (p != null && EsMio(e.jugador))
             {
                 int ok = 0;
                 string pie = carga == CargaSellada
@@ -283,8 +284,9 @@ namespace RiftDeck.Combate
                 ops.Add(("Aceptar", PaletaUI.Rosa));
                 string efecto = s.carta.descripcion + (s.elemento != null ? $"\nElemento: {catalogo.Nombre(s.elemento)}." : "");
                 string ayuda = respuestas.Count > 0 ? "\n\nPuedes responder con UNA carta Rápida: se resuelve primero." : "\n\nNo tienes respuestas Rápidas.";
-                yield return p.Mostrar("¡SABOTAJE!", $"{Ajustes.NombreCorto(s.puestoPor)} te lo dejó boca abajo",
-                    s.carta.nombreCarta.ToUpperInvariant() + "\n" + efecto + ayuda, mazoInicializador.Crear(s.carta), ops, i => elegido = i);
+                yield return Decidir(e.jugador, fin => p.Mostrar("¡SABOTAJE!", $"{Ajustes.NombreCorto(s.puestoPor)} te lo dejó boca abajo",
+                    s.carta.nombreCarta.ToUpperInvariant() + "\n" + efecto + ayuda, mazoInicializador.Crear(s.carta), ops, fin), i => elegido = i);
+                if (!EsMio(e.jugador) && panelEnemigo != null) panelEnemigo.Texto($"¡{s.carta.nombreCarta.ToUpperInvariant()}!", PaletaUI.Rosa);
             }
             else elegido = respuestas.Count;
 
@@ -397,7 +399,7 @@ namespace RiftDeck.Combate
             foreach (var m in mios) lista += $"· {m.carta.nombreCarta}{(m.elemento != null ? " (" + catalogo.Nombre(m.elemento) + ")" : "")}\n";
             lista += $"\nTú tienes {encima} boca abajo encima.";
             var p = Pantalla();
-            if (p != null)
+            if (p != null && EsMio(e.jugador))
             {
                 int ok = 0;
                 yield return p.Mostrar("PREVISIÓN", $"Tus cartas en el lado de {Ajustes.NombreCorto(Rival.jugador)}", lista, null,

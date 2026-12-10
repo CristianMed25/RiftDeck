@@ -115,6 +115,7 @@ namespace RiftDeck.Combate
 
         void Start()
         {
+            IniciarRed();
             Time.timeScale = Ajustes.Velocidad;
             partida = controladorTurnos != null ? controladorTurnos.Partida : null;
             if (partida == null)
@@ -152,7 +153,11 @@ namespace RiftDeck.Combate
             yield return EmpezarPiso(0);
         }
 
-        void OnDestroy() => Time.timeScale = 1;
+        void OnDestroy()
+        {
+            Time.timeScale = 1;
+            CerrarRed();
+        }
 
         void OnEnable()
         {
@@ -288,6 +293,7 @@ namespace RiftDeck.Combate
             Refrescar();
             yield return new WaitForSeconds(0.3f);
             yield return RevisarSabotajes(e, CondicionSabotaje.EmpiezaTurno, null);
+            RegistrarHuella();
             ocupado = false;
             Refrescar();
         }
@@ -309,8 +315,10 @@ namespace RiftDeck.Combate
 
         public void SaltarTurno()
         {
+            if (ToqueAjeno) return;
             if (Seleccionando) CancelarSeleccion();
             if (ocupado || partida == null || partida.PartidaTerminada) return;
+            MandarOrden('P');
             StartCoroutine(Pasar());
         }
 
@@ -350,7 +358,21 @@ namespace RiftDeck.Combate
             if (!otro.Terminado)
             {
                 string texto = e.Terminado ? $"{Ajustes.NombreCorto(e.jugador)} terminó su piso · turno de" : "El enemigo actuó · turno de";
-                if (pasaDispositivo != null)
+                if (EnLinea)
+                {
+                    // cada uno tiene su teléfono: no hay que pasarlo, solo se avisa de quién es el turno
+                    bool mio = EsMio(otro.jugador);
+                    yield return Aviso(texto + (mio ? " ti" : $" {Ajustes.NombreCorto(otro.jugador)}"),
+                        mio ? "¡TU TURNO!" : SinTildes($"TURNO DE {Ajustes.NombreCorto(otro.jugador).ToUpperInvariant()}"),
+                        PaletaUI.DeJugador(otro.jugador), () =>
+                        {
+                            partida.SiguienteTurno();
+                            MostrarEnemigoDe(Actual);
+                            PrepararTurno(Actual);
+                            Refrescar();
+                        });
+                }
+                else if (pasaDispositivo != null)
                     yield return pasaDispositivo.Mostrar(texto, otro.jugador, partida.ObtenerPuntosTotales(1),
                         partida.ObtenerPuntosTotales(2), $"PISO {piso + 1}/{secuencia.Pisos}", () =>
                         {
@@ -385,14 +407,15 @@ namespace RiftDeck.Combate
 
         void AlElegirCarta(CardView vista)
         {
+            if (ToqueAjeno) return;
             if (Seleccionando && !ocupado && vista != null) { TocarEnSeleccion(vista); return; }
             if (ocupado || vista == null || vista.Carta == null || manoCartas.EnZona(vista)) return;
             var e = Actual;
             var carta = vista.Carta;
-            if (carta.categoria == CategoriaCarta.Sabotaje) { StartCoroutine(ColocarSabotaje(vista)); return; }
+            if (carta.categoria == CategoriaCarta.Sabotaje) { MandarOrden('T', vista); StartCoroutine(ColocarSabotaje(vista)); return; }
             if (carta.categoria == CategoriaCarta.Respuesta)
             {
-                if (carta.respuesta == TipoRespuesta.Prevision) { StartCoroutine(JugarPrevision(vista)); return; }
+                if (carta.respuesta == TipoRespuesta.Prevision) { MandarOrden('T', vista); StartCoroutine(JugarPrevision(vista)); return; }
                 MostrarAviso("Se juega como respuesta a un sabotaje");
                 return;
             }
@@ -404,15 +427,16 @@ namespace RiftDeck.Combate
             }
             var noEntra = NoEntraEnZona(vista, e);
             if (noEntra != null) { MostrarAviso(noEntra); return; }
-            if (carta.categoria == CategoriaCarta.Utilidad) { StartCoroutine(JugarUtilidad(vista)); return; }
-            if (EsArma(vista)) { StartCoroutine(CargarArma(vista)); return; }
-            if (carta.velocidad == Velocidad.Rafaga && !Generada(vista)) { StartCoroutine(JugarRafaga(vista)); return; }
+            if (carta.categoria == CategoriaCarta.Utilidad) { MandarOrden('T', vista); StartCoroutine(JugarUtilidad(vista)); return; }
+            if (EsArma(vista)) { MandarOrden('T', vista); StartCoroutine(CargarArma(vista)); return; }
+            if (carta.velocidad == Velocidad.Rafaga && !Generada(vista)) { MandarOrden('T', vista); StartCoroutine(JugarRafaga(vista)); return; }
             manoCartas.MoverAZona(vista);
             Refrescar();
         }
 
         void AlDevolverCarta(CardView vista)
         {
+            if (ToqueAjeno) return;
             if (ocupado || vista == null || !manoCartas.EnZona(vista)) return;
             manoCartas.MoverAMano(vista);
             Refrescar();
@@ -457,6 +481,7 @@ namespace RiftDeck.Combate
 
         public void AlJugar()
         {
+            if (ToqueAjeno) return;
             if (Seleccionando) { CancelarSeleccion(); return; }
             if (ocupado || partida == null || partida.PartidaTerminada) return;
             var zona = manoCartas.CartasEnZona();
@@ -464,6 +489,7 @@ namespace RiftDeck.Combate
             if (CostoZona() > Actual.mana.Disponible) { MostrarAviso("¡No te alcanza el maná!"); return; }
             var noJuega = NoSePuedeJugar(Actual);
             if (noJuega != null) { MostrarAviso(noJuega); return; }
+            MandarOrden('J');
             int quemar = QuemarParaJugar(zona);
             if (quemar > 0)
             {
@@ -741,6 +767,7 @@ namespace RiftDeck.Combate
             if (botonJugar != null) botonJugar.interactable = !ocupado && !zonaVacia;
             if (botonSaltarTurno != null) botonSaltarTurno.interactable = !ocupado;
             manoCartas.Activa = !ocupado && !partida.PartidaTerminada;
+            TaparManoAjena();
             uiRefrescada?.Invoke();
         }
 

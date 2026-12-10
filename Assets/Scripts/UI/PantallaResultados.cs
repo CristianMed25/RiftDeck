@@ -85,8 +85,34 @@ namespace RiftDeck.UI
             public TMP_Text etiqueta, puntosJ1, quien, puntosJ2;
         }
 
+        /// <summary>
+        /// En línea no hay revancha en la misma sala (repetiría la partida anterior): el botón
+        /// busca un rival nuevo. Al salir de Resultados se cierra la sala.
+        /// </summary>
+        void PrepararEnLinea()
+        {
+            if (ModoPartida.Jugadores != ModoJugadores.EnLinea || !RiftDeck.Red.SesionOnline.Activa) return;
+            foreach (var b in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (b.name != "Revancha") continue;
+                var ir = b.GetComponent<IrAEscena>();
+                if (ir != null) Destroy(ir);
+                b.onClick.RemoveAllListeners();
+                b.onClick.AddListener(() => UnityEngine.SceneManagement.SceneManager.LoadScene("Buscar"));
+                var t = b.GetComponentInChildren<TMP_Text>(true);
+                if (t != null) t.text = "Otro rival";
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (ModoPartida.Jugadores == ModoJugadores.EnLinea && RiftDeck.Red.SesionOnline.Activa)
+                RiftDeck.Red.ServicioRedFirebase.Obtener().Cancelar();
+        }
+
         void Start()
         {
+            PrepararEnLinea();
             ConectarMonetizacion();
             recompensaDuplicada = ResultadoPartida.OroDuplicado;
             var j1 = ResultadoPartida.HayPartida ? ResultadoPartida.PuntosJ1 : new[] { 2410, 2520, 3100, 3480 };

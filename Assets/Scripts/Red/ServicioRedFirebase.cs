@@ -27,7 +27,26 @@ namespace RiftDeck.Red
         public event Action OnEmparejado;
         public event Action OnJugadorSale;
         public event Action<string> OnDesconectado;
-        public event Action<byte[]> OnAccionRecibida;
+        /// <summary>
+        /// Acciones del rival, en el orden en que las mandó. Al suscribirse el primero empieza la
+        /// escucha (Firebase reenvía las que ya estaban), y lo que llegue sin nadie suscrito se guarda.
+        /// </summary>
+        public event Action<byte[]> OnAccionRecibida
+        {
+            add { onAccion += value; EscucharAcciones(); VaciarPendientes(); }
+            remove { onAccion -= value; }
+        }
+        event Action<byte[]> onAccion;
+
+        // --- acciones del combate en red: partidas/{matchId}/acciones/{jugador}_{n} ---
+        DatabaseReference refAcciones;
+        EventHandler<ChildChangedEventArgs> escuchaAcciones;
+        int seqEnvio, seqEsperada;
+        readonly SortedDictionary<int, byte[]> fueraDeOrden = new SortedDictionary<int, byte[]>();
+        readonly Queue<byte[]> pendientes = new Queue<byte[]>();
+        bool rivalPresente;
+
+        int MiIndice => soyHost ? 1 : 2;
 
         FirebaseAuth auth;
         DatabaseReference db;
@@ -79,6 +98,8 @@ namespace RiftDeck.Red
 
         public void Cancelar()
         {
+            DejarDeEscucharAcciones();
+            if (refPartida != null) refPartida.Child("vivo" + MiIndice).RemoveValueAsync();
             emparejado = false;
             t0Seg = 0;
             SesionOnline.Reset();
@@ -100,8 +121,49 @@ namespace RiftDeck.Red
 
         public void EnviarAccion(byte[] datos)
         {
-            // Reservado para el combate en red (fase siguiente): se publicará en
-            // "partidas/{matchId}/acciones". Sin uso en esta fase.
+            if (refPartida == null || datos == null) return;
+            // Firebase respeta el orden de las escrituras de un mismo cliente; el número
+            // de secuencia permite reordenar igual si llegan cambiadas
+            string clave = $"{MiIndice}_{seqEnvio++:D6}";
+            refPartida.Child("acciones").Child(clave).SetValueAsync(Convert.ToBase64String(datos));
+        }
+
+        void EscucharAcciones()
+        {
+            if (escuchaAcciones != null || refPartida == null || !emparejado) return;
+            refAcciones = refPartida.Child("acciones");
+            escuchaAcciones = (s, e) => AlLlegarAccion(e.Snapshot);
+            refAcciones.ChildAdded += escuchaAcciones;
+        }
+
+        void DejarDeEscucharAcciones()
+        {
+            if (refAcciones != null && escuchaAcciones != null) refAcciones.ChildAdded -= escuchaAcciones;
+            refAcciones = null;
+            escuchaAcciones = null;
+            fueraDeOrden.Clear();
+            pendientes.Clear();
+        }
+
+        void AlLlegarAccion(DataSnapshot snap)
+        {
+            if (snap == null || snap.Value == null) return;
+            string k = snap.Key;
+            int sep = k.IndexOf('_');
+            if (sep <= 0 || !int.TryParse(k.Substring(0, sep), out int de) || de == MiIndice) return;
+            if (!int.TryParse(k.Substring(sep + 1), out int n) || n < seqEsperada) return;
+            fueraDeOrden[n] = Convert.FromBase64String(snap.Value.ToString());
+            while (fueraDeOrden.TryGetValue(seqEsperada, out var d))
+            {
+                fueraDeOrden.Remove(seqEsperada);
+                seqEsperada++;
+                if (onAccion != null) onAccion(d); else pendientes.Enqueue(d);
+            }
+        }
+
+        void VaciarPendientes()
+        {
+            while (onAccion != null && pendientes.Count > 0) onAccion(pendientes.Dequeue());
         }
 
         // --- Inicialización ---
@@ -185,7 +247,8 @@ namespace RiftDeck.Red
             int semilla = UnityEngine.Random.Range(1, 0xFFFFFF);
             int rondas = RiftDeck.UI.ModoPartida.Rondas;
             refPartida = db.Child("partidas").Child(matchId);
-            refPartida.UpdateChildrenAsync(new Dictionary<string, object>
+            // Set (no Update): la sala del host reusa su uid, y no deben quedar acciones de otra partida
+            refPartida.SetValueAsync(new Dictionary<string, object>
             {
                 { "host", uid },
                 { "nombreHost", nombre },
@@ -194,6 +257,8 @@ namespace RiftDeck.Red
                 { "estado", "esperando" },
                 { "creado", ServerValue.Timestamp },
             });
+            // si el host se va mientras espera, la sala desaparece y el siguiente no queda colgado
+            refPartida.OnDisconnect().RemoveValue();
             Enganchar();
             OnEstado?.Invoke("Esperando rival…");
         }
@@ -206,14 +271,48 @@ namespace RiftDeck.Red
                 return;
             }
             refPartida = db.Child("partidas").Child(matchId);
-            refPartida.UpdateChildrenAsync(new Dictionary<string, object>
+            ComprobarSalaYUnirse(matchId, 0);
+        }
+
+        /// <summary>
+        /// El hueco puede tener el uid de un host que ya se fue (cerró la app esperando): antes de
+        /// unirse se mira que la sala siga esperando. El host la crea justo después de tomar el
+        /// hueco, así que se reintenta unos segundos; si no aparece, se libera el hueco y se busca de nuevo.
+        /// </summary>
+        void ComprobarSalaYUnirse(string sala, int intento)
+        {
+            refPartida.GetValueAsync().ContinueWithOnMainThread(t =>
             {
-                { "guest", uid },
-                { "nombreGuest", nombre },
-                { "estado", "listo" },
+                if (matchId != sala || emparejado) return; // se canceló o cambió mientras tanto
+                var snap = t.IsFaulted || t.IsCanceled ? null : t.Result;
+                bool esperando = snap != null && snap.Exists && snap.Child("host").Exists
+                                 && !snap.Child("guest").Exists
+                                 && snap.Child("estado").Value?.ToString() == "esperando";
+                if (esperando)
+                {
+                    refPartida.UpdateChildrenAsync(new Dictionary<string, object>
+                    {
+                        { "guest", uid },
+                        { "nombreGuest", nombre },
+                        { "estado", "listo" },
+                    });
+                    Enganchar();
+                    OnEstado?.Invoke("¡Rival encontrado!");
+                    return;
+                }
+                if (intento < 5)
+                {
+                    System.Threading.Tasks.Task.Delay(1000).ContinueWithOnMainThread(_ => ComprobarSalaYUnirse(sala, intento + 1));
+                    return;
+                }
+                // sala huérfana: se quita ese host del hueco (si sigue ahí) y se vuelve a buscar
+                db.Child("emparejamiento").RunTransaction(datos =>
+                {
+                    var val = datos.Value as Dictionary<string, object>;
+                    if (val != null && val.ContainsKey("host") && val["host"]?.ToString() == sala) datos.Value = null;
+                    return TransactionResult.Success(datos);
+                }).ContinueWithOnMainThread(_ => { if (matchId == sala && !emparejado) { matchId = null; Emparejar(); } });
             });
-            Enganchar();
-            OnEstado?.Invoke("¡Rival encontrado!");
         }
 
         void Enganchar()
@@ -240,7 +339,14 @@ namespace RiftDeck.Red
             if (snap.Child("t0").Exists)
                 t0Seg = Convert.ToDouble(snap.Child("t0").Value) / 1000.0;
 
-            if (emparejado) return;
+            if (emparejado)
+            {
+                // presencia: si el rival estuvo y ya no está (cerró la app o perdió la conexión), se fue
+                bool vivo = snap.Child("vivo" + (3 - MiIndice)).Exists;
+                if (vivo) rivalPresente = true;
+                else if (rivalPresente) { rivalPresente = false; emparejado = false; OnJugadorSale?.Invoke(); }
+                return;
+            }
 
             bool completa = snap.Child("host").Exists && snap.Child("guest").Exists && snap.Child("semilla").Exists;
             if (completa) FinalizarEmparejamiento(snap);
@@ -249,6 +355,15 @@ namespace RiftDeck.Red
         void FinalizarEmparejamiento(DataSnapshot snap)
         {
             emparejado = true;
+            // la sala ya no se borra sola al desconectarse el host: ahora la presencia la llevan vivo1/vivo2
+            if (soyHost) refPartida.OnDisconnect().Cancel();
+            seqEnvio = seqEsperada = 0;
+            rivalPresente = false;
+            DejarDeEscucharAcciones();
+            // presencia: Firebase borra "vivoN" solo si este teléfono se desconecta
+            var vivo = refPartida.Child("vivo" + (soyHost ? 1 : 2));
+            vivo.OnDisconnect().RemoveValue();
+            vivo.SetValueAsync(true);
 
             int semilla = Convert.ToInt32(snap.Child("semilla").Value);
             int rondas = snap.Child("rondas").Exists
