@@ -2,6 +2,7 @@
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
+/.utmp/
 /[Bb]uild/
 /[Bb]uilds/
 /[Ll]ogs/
@@ -28,6 +29,7 @@
 *.booproj
 *.svd
 *.pdb
+*.pdb.meta
 *.mdb
 *.opendb
 *.VC.db
@@ -53,6 +55,10 @@ desktop.ini
 
 # Soluciones generadas por Unity
 *.slnx
+
+# Metadatos residuales del antiguo resolver móvil; el proyecto usa ExternalDependencyManager.
+/Assets/MobileDependencyResolver/
+/Assets/MobileDependencyResolver.meta
 
 # Configuración Claude
 .claude/
