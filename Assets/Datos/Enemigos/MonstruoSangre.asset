@@ -14,14 +14,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosEnemigo
   nombre: Engendro
   nivel: 0
-  vida: 500
+  vida: 80
   escala: 2
-  habilidad: 
+  ataque: 2
+  limiteTurnos: 8
+  espiritu: 0
+  absorbe: []
+  habilidad: cura
+  levantarse: 0
+  curaAlLevantarse: 0.5
+  estadoAlLevantarse: {fileID: 0}
+  estadoCartas: {fileID: 0}
+  umbralEstadoCartas: 0.5
   resistencias:
   - tipo: cortante
-    multiplicador: 2
+    multiplicador: 1
+    porcentaje: -50
+  - tipo: fuego
+    multiplicador: 1
+    porcentaje: -25
   - tipo: perforante
-    multiplicador: 0.5
+    multiplicador: 1
+    porcentaje: 50
+  - tipo: toxina
+    multiplicador: 1
+    porcentaje: 50
   clips:
   - nombre: idle
     cuadros:

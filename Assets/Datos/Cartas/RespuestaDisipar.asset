@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d7f0f9f8d7a4d5ba1a5d7b6c8e9f003, type: 3}
+  m_Name: RespuestaDisipar
+  m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.Combate.CartaSO
+  id: RespuestaDisipar
+  nombreCarta: Disipar
+  costo: 1
+  valorBase: 0
+  tipoDano: 7
+  elementosExtra: 
+  velocidad: 1
+  categoria: 2
+  sabotaje: 0
+  respuesta: 1
+  utilidad: 0
+  cantidad: 0
+  descripcion: "R\xE1pida: responde a un sabotaje y lo anula."
+  spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: 32a6a0b5105a8df4686c614746786ed5, type: 3}
+  disparos: 1
+  compuestos: []
+  especial: 
+  quemarAlJugar: 0

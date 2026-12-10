@@ -21,11 +21,14 @@ namespace RiftDeck.UI
         public static bool OroDuplicado { get; private set; }
 
         public static bool HayPartida => PuntosJ1 != null;
+        /// <summary>En línea gana quien llega primero al final, no quien suma más (0 = por puntos).</summary>
+        public static int Ganador { get; set; }
 
         public static void Guardar(int[] puntosJ1, int[] puntosJ2)
         {
             PuntosJ1 = (int[])puntosJ1.Clone();
             PuntosJ2 = (int[])puntosJ2.Clone();
+            Ganador = 0;
             OroCobrado = false;
             OroDuplicado = false;
         }
@@ -39,7 +42,9 @@ namespace RiftDeck.UI
             int a = 0, b = 0;
             foreach (int p in PuntosJ1) a += p;
             foreach (int p in PuntosJ2) b += p;
-            Estadisticas.RegistrarPartida(a, b);
+            // en Solo no hay a quién ganarle: no cuenta como partida ganada ni perdida
+            if (ModoPartida.Solo) Estadisticas.RegistrarSolo(a);
+            else Estadisticas.RegistrarPartida(a, b);
         }
 
         /// <summary>Otorga una sola vez la segunda recompensa de la partida.</summary>
@@ -83,8 +88,34 @@ namespace RiftDeck.UI
             public TMP_Text etiqueta, puntosJ1, quien, puntosJ2;
         }
 
+        /// <summary>
+        /// En línea no hay revancha en la misma sala (repetiría la partida anterior): el botón
+        /// busca un rival nuevo. Al salir de Resultados se cierra la sala.
+        /// </summary>
+        void PrepararEnLinea()
+        {
+            if (ModoPartida.Jugadores != ModoJugadores.EnLinea || !RiftDeck.Red.SesionOnline.Activa) return;
+            foreach (var b in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (b.name != "Revancha") continue;
+                var ir = b.GetComponent<IrAEscena>();
+                if (ir != null) Destroy(ir);
+                b.onClick.RemoveAllListeners();
+                b.onClick.AddListener(() => UnityEngine.SceneManagement.SceneManager.LoadScene("Buscar"));
+                var t = b.GetComponentInChildren<TMP_Text>(true);
+                if (t != null) t.text = "Otro rival";
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (ModoPartida.Jugadores == ModoJugadores.EnLinea && RiftDeck.Red.SesionOnline.Activa)
+                RiftDeck.Red.ServicioRedFirebase.Obtener().Cancelar();
+        }
+
         void Start()
         {
+            PrepararEnLinea();
             ConectarMonetizacion();
             recompensaDuplicada = ResultadoPartida.OroDuplicado;
             var j1 = ResultadoPartida.HayPartida ? ResultadoPartida.PuntosJ1 : new[] { 2410, 2520, 3100, 3480 };
@@ -109,10 +140,24 @@ namespace RiftDeck.UI
 
             // gana el que hizo más puntos en total; las rondas son el desglose
             int quien = totalJ1 == totalJ2 ? 0 : totalJ1 > totalJ2 ? 1 : 2;
+            if (ResultadoPartida.HayPartida && ResultadoPartida.Ganador > 0) quien = ResultadoPartida.Ganador;
             foreach (var t in titulo) t.text = quien == 0 ? "¡EMPATE!" : "¡VICTORIA!";
             ganador.text = quien == 0 ? "Nadie se rinde" : "Gana " + Ajustes.Nombre(quien);
             ganador.color = quien == 0 ? PaletaUI.Oro : PaletaUI.DeJugador(quien);
             oro.text = "+" + ResultadoPartida.OroPorPartida;
+
+            if (ModoPartida.Solo && ResultadoPartida.HayPartida)
+            {
+                foreach (var t in titulo) t.text = "¡BIEN HECHO!";
+                ganador.text = $"{Ajustes.Nombre(1)}: {totalJ1.ToString("N0", Colombia)} puntos";
+                ganador.color = PaletaUI.DeJugador(1);
+                nombreJ2.text = "";
+                marcador.text = "";
+                // el lema de la escena es de duelo ("Mismas cartas. Mejores decisiones.")
+                foreach (var t in GetComponentsInChildren<TMP_Text>(true))
+                    if (t.text.StartsWith("Mismas cartas")) t.text = $"Tu récord: {Estadisticas.Record(1).ToString("N0", Colombia)}";
+                foreach (var f in filas) { f.puntosJ2.text = "–"; f.puntosJ2.color = PaletaUI.Suave; f.quien.text = ""; f.puntosJ1.color = PaletaUI.Oro; }
+            }
 
             ActualizarBotonDuplicarOro();
             StartCoroutine(Parpadear());

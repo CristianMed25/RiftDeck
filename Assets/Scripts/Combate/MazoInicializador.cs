@@ -26,6 +26,24 @@ namespace RiftDeck.Combate
         readonly List<CartaSO> mazo = new List<CartaSO>();
         System.Random generador;
 
+        /// <summary>Cartas con las que se arma el mazo de cada jugador (ControladorCombate).</summary>
+        public CartaSO[] Catalogo => catalogoCartas != null && catalogoCartas.Length > 0 ? catalogoCartas : cartasIniciales;
+        public TiposDano Tipos => tiposDano;
+        public CardView Prefab => prefabCarta;
+
+        /// <summary>Crea la vista de una carta (sin agregarla a la mano).</summary>
+        public CardView Crear(CartaSO datos)
+        {
+            var carta = Instantiate(prefabCarta);
+            carta.BindCarta(datos, tiposDano);
+            return carta;
+        }
+
+        public void MostrarMazo(bool hay)
+        {
+            if (imagenReversoMazo != null) imagenReversoMazo.gameObject.SetActive(hay);
+        }
+
         void Start()
         {
             if (manoCartas == null || prefabCarta == null || tiposDano == null)
@@ -36,6 +54,8 @@ namespace RiftDeck.Combate
 
             ConfigurarVisualMazo();
             PrepararMazo();
+            // con ControladorCombate, el mazo de cada jugador lo maneja el combate
+            if (GetComponent<ControladorCombate>() != null) return;
 
             if (manoCartas.CartasEnMano().Count > 0)
                 return;

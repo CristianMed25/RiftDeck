@@ -22,6 +22,7 @@ namespace RiftDeck.UI
         [SerializeField] Button botonBuscar;
         [SerializeField] Button botonCancelar;
         [SerializeField] TMP_Text estado;
+        [SerializeField] TMP_InputField campoNombre;
 
         [Header("Estilo (autocompletado en el editor)")]
         [SerializeField] TMP_FontAsset fuenteTitulo;
@@ -52,6 +53,7 @@ namespace RiftDeck.UI
 
             if (botonBuscar != null) botonBuscar.onClick.AddListener(Buscar);
             if (botonCancelar != null) botonCancelar.onClick.AddListener(Cancelar);
+            if (campoNombre != null) campoNombre.onEndEdit.AddListener(GuardarNombre);
 
             MostrarEstado("Pulsa BUSCAR PARTIDA");
         }
@@ -65,10 +67,14 @@ namespace RiftDeck.UI
 
             if (botonBuscar != null) botonBuscar.onClick.RemoveListener(Buscar);
             if (botonCancelar != null) botonCancelar.onClick.RemoveListener(Cancelar);
+            if (campoNombre != null) campoNombre.onEndEdit.RemoveListener(GuardarNombre);
         }
+
+        void GuardarNombre(string texto) => Ajustes.CambiarNombre(1, texto);
 
         void Buscar()
         {
+            if (campoNombre != null) Ajustes.CambiarNombre(1, campoNombre.text);
             if (botonBuscar != null) botonBuscar.interactable = false;
             red.BuscarPartida(Ajustes.NombreCorto(1));
         }
@@ -106,16 +112,23 @@ namespace RiftDeck.UI
             FabricaUI.Fondo(raiz, spriteFondo, PaletaUI.CieloIndigo);
 
             FabricaUI.Titulo(raiz, "JUGAR ONLINE", fuenteTitulo, 24, PaletaUI.Blanco, PaletaUI.Rosa,
-                new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(620f, 48f));
+                new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(620f, 48f));
+
+            FabricaUI.Texto(raiz, "TU NOMBRE", fuenteBoton, 16, PaletaUI.Suave,
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 98f), new Vector2(280f, 22f), TextAlignmentOptions.Center);
+
+            campoNombre = FabricaUI.CampoTexto(raiz, Ajustes.NombrePropio(1), "Jugador",
+                spriteBoton, fuenteCuerpo, PaletaUI.Noche, PaletaUI.Blanco,
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 64f), new Vector2(260f, 40f), Ajustes.LargoNombre);
 
             estado = FabricaUI.Texto(raiz, "Pulsa BUSCAR PARTIDA", fuenteCuerpo, 24, PaletaUI.Suave,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(560f, 40f));
+                new Vector2(0.5f, 0.5f), new Vector2(0f, 18f), new Vector2(560f, 40f));
 
             botonBuscar = FabricaUI.Boton(raiz, "BUSCAR PARTIDA", spriteBoton, fuenteBoton,
-                PaletaUI.Oro, PaletaUI.Tinta, new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(230f, 46f));
+                PaletaUI.Oro, PaletaUI.Tinta, new Vector2(0.5f, 0.5f), new Vector2(0f, -38f), new Vector2(230f, 46f));
 
             botonCancelar = FabricaUI.Boton(raiz, "CANCELAR", spriteBoton, fuenteBoton,
-                PaletaUI.Violeta, PaletaUI.Blanco, new Vector2(0.5f, 0.5f), new Vector2(0f, -78f), new Vector2(170f, 30f));
+                PaletaUI.Violeta, PaletaUI.Blanco, new Vector2(0.5f, 0.5f), new Vector2(0f, -96f), new Vector2(170f, 30f));
         }
 
 #if UNITY_EDITOR

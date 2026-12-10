@@ -103,19 +103,16 @@ namespace RiftDeck.UI
 
             if (!TryGetComponent<Graphic>(out var graficoRaiz))
             {
-                var hitbox = gameObject.AddComponent<UnityEngine.UI.Image>();
-                hitbox.color = new Color(1f, 1f, 1f, 0f);
-                graficoRaiz = hitbox;
+                var caja = gameObject.AddComponent<UnityEngine.UI.Image>();
+                caja.color = new Color(1f, 1f, 1f, 0f);
+                graficoRaiz = caja;
             }
 
             graficoRaiz.raycastTarget = true;
+            hitbox = graficoRaiz;
         }
 
-        void Start()
-        {
-            if (Mano == null)
-                Debug.LogWarning("CardView: inició sin ManoCartas; la instancia no podrá seleccionar cartas.", this);
-        }
+        Graphic hitbox;
 
         public void Bind(DatosCarta datos, TiposDano tipos, Sprite arteCompleto = null, Sprite marcoEspecial = null,
             Material materialMarco = null, bool conCosto = false, bool conDano = false)
@@ -126,8 +123,6 @@ namespace RiftDeck.UI
             cartaGenerada = true;
             Sprite ilustracion = arteCompleto != null ? arteCompleto : datos.spriteIlustracion;
             MostrarArte(ilustracion, conCosto, conDano);
-            if (ilustracion == null)
-                Debug.LogWarning($"CardView: la carta '{datos.nombre}' no tiene ilustración asignada.", this);
             MostrarMarco(arteCompleto != null ? marcoEspecial : null, materialMarco);
             estados.Clear();
             costo.text = datos.costo.ToString();
@@ -155,6 +150,45 @@ namespace RiftDeck.UI
                 tipos, carta.spriteIlustracion, null, null, true, false);
             LiberarCartaGenerada();
             Carta = carta;
+            MostrarVelocidad(carta.velocidad);
+            // sabotajes y respuestas no hacen daño: sin número arriba
+            if (!carta.EsAtaque)
+            {
+                dano.text = "";
+                franja.color = carta.categoria == CategoriaCarta.Sabotaje ? PaletaUI.Rosa
+                    : carta.categoria == CategoriaCarta.Utilidad ? PaletaUI.Oro : PaletaUI.Menta;
+                if (carta.iconoCentro != null)
+                {
+                    icono.enabled = true;
+                    icono.sprite = carta.iconoCentro;
+                    icono.rectTransform.sizeDelta = carta.iconoCentro.rect.size * EscalaIcono;
+                }
+            }
+        }
+
+        TMP_Text textoVelocidad;
+
+        /// <summary>Etiqueta en la franja: RAFAGA o RAPIDA (las Lentas no llevan).</summary>
+        void MostrarVelocidad(Velocidad v)
+        {
+            if (v == Velocidad.Lenta) { if (textoVelocidad != null) textoVelocidad.text = ""; return; }
+            if (textoVelocidad == null)
+            {
+                var go = Instantiate(dano.gameObject, franja.transform);
+                go.name = "Velocidad";
+                textoVelocidad = go.GetComponent<TMP_Text>();
+                var r = (RectTransform)go.transform;
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.pivot = new Vector2(0.5f, 0.5f);
+                // justo encima de la franja, para no taparla
+                r.offsetMin = new Vector2(0, 10); r.offsetMax = new Vector2(0, 10);
+                textoVelocidad.alignment = TextAlignmentOptions.Center;
+                textoVelocidad.textWrappingMode = TextWrappingModes.NoWrap;
+                textoVelocidad.raycastTarget = false;
+                textoVelocidad.fontSize = 8;
+                textoVelocidad.characterSpacing = 0;
+            }
+            textoVelocidad.color = PaletaUI.Tinta;
+            textoVelocidad.text = v == Velocidad.Rafaga ? "RAFAGA" : "RAPIDA";
         }
 
         void OnDestroy() => LiberarCartaGenerada();
@@ -182,7 +216,7 @@ namespace RiftDeck.UI
         {
             return System.Enum.TryParse(tipo, true, out TipoDano resultado)
                 ? resultado
-                : TipoDano.Elemental;
+                : TipoDano.Fuego;
         }
 
         void MostrarArte(Sprite sprite, bool conCosto, bool conDano)
@@ -271,6 +305,14 @@ namespace RiftDeck.UI
             if (efecto != null) Destroy(efecto.gameObject);
         }
 
+        /// <summary>Quita todos los estados de la carta (piso nuevo: la Penitencia se va).</summary>
+        public void LimpiarEstados()
+        {
+            if (estados.Count == 0) return;
+            estados.Clear();
+            MostrarCosto();
+        }
+
         public void PonerEstado(DatosEstado estado)
         {
             if (estado == null || estados.Contains(estado)) return;
@@ -351,6 +393,17 @@ namespace RiftDeck.UI
             visual.localScale = Vector3.zero;
         }
 
+        /// <summary>Aparece ya en su lugar, sin reparto (cartas guardadas del turno anterior).</summary>
+        public void MostrarYa()
+        {
+            StopCoroutine(nameof(Reparto));
+            escala = escalaObjetivo = 1f;
+            visual.localScale = Vector3.one;
+            desplazamiento = desplazamientoObjetivo = Vector2.zero;
+            vuelta = 1f;
+            if (dorso != null) dorso.gameObject.SetActive(false);
+        }
+
         public void Repartir(Vector3 desde, float retraso, Sprite reverso)
         {
             StopCoroutine(nameof(Reparto));
@@ -417,7 +470,117 @@ namespace RiftDeck.UI
             visual.anchoredPosition = new Vector2(Mathf.Round(desplazamiento.x), Mathf.Round(desplazamiento.y));
             visual.localScale = new Vector3(escala * vuelta, escala, 1f);
 
+            // el área de toque sigue a la carta cuando sube (raycastPadding negativo la agranda hacia arriba)
+            if (hitbox != null)
+            {
+                float arriba = arrastrando ? 0f : Mathf.Max(0f, desplazamiento.y);
+                var pad = new Vector4(0, 0, 0, -arriba);
+                if (hitbox.raycastPadding != pad) hitbox.raycastPadding = pad;
+            }
+
             if (!arrastrando && !inspeccionada && !presentando && desplazamiento == Vector2.zero && escala == 1f && capa.overrideSorting) Capa(0);
+        }
+
+        /// <summary>Descarte animado: la carta vuela hacia el mazo, se achica y se apaga; después se destruye.</summary>
+        /// <summary>Sabotaje Carga secreta: al jugarla, en vez de dañar, ayuda al bicho (cura, barrera o limpia).</summary>
+        [System.NonSerialized] public string cargaSecreta;
+
+        UnityEngine.UI.Image marca;
+
+        /// <summary>Marca roja de "elegida para quemar".</summary>
+        public void Marcar(bool si)
+        {
+            if (marca == null)
+            {
+                var go = new GameObject("Marca", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                go.layer = gameObject.layer;
+                var r = (RectTransform)go.transform;
+                r.SetParent(visual, false);
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+                marca = go.GetComponent<UnityEngine.UI.Image>();
+                marca.raycastTarget = false;
+                marca.color = new Color(PaletaUI.Rojo.r, PaletaUI.Rojo.g, PaletaUI.Rojo.b, 0.45f);
+            }
+            marca.transform.SetAsLastSibling();
+            marca.gameObject.SetActive(si);
+            desplazamientoObjetivo = si ? new Vector2(0, 6) : Vector2.zero;
+        }
+
+        /// <summary>
+        /// Se quema: la carta se oscurece de abajo hacia arriba con una línea de fuego que parpadea,
+        /// suelta brasas y se apaga. Todo en pasos de píxel entero.
+        /// </summary>
+        public IEnumerator Quemar(float retraso)
+        {
+            if (retraso > 0) yield return new WaitForSeconds(retraso);
+            arrastrando = presentando = inspeccionada = false;
+            Capa(OrdenArrastre);
+            if (marca != null) marca.gameObject.SetActive(false);
+            var tam = visual.rect.size;
+            RectTransform Capa_(string n, Color c)
+            {
+                var go = new GameObject(n, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                go.layer = gameObject.layer;
+                var r = (RectTransform)go.transform;
+                r.SetParent(visual, false);
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0f);
+                r.anchoredPosition = new Vector2(0, -tam.y / 2);
+                var img = go.GetComponent<UnityEngine.UI.Image>();
+                img.color = c; img.raycastTarget = false;
+                return r;
+            }
+            var carbon = Capa_("Carbon", new Color(PaletaUI.Tinta.r, PaletaUI.Tinta.g, PaletaUI.Tinta.b, 0.92f));
+            var llama = Capa_("Llama", PaletaUI.Oro);
+            var brasas = new List<RectTransform>();
+            Color[] fuego = { PaletaUI.Oro, new Color32(0xF5, 0x89, 0x2E, 255), PaletaUI.Rojo };
+            const float dur = 0.6f;
+            float alto = 0;
+            for (float t = 0; t < dur; t += Time.deltaTime)
+            {
+                float k = t / dur;
+                alto = Mathf.Round(tam.y * k / 2) * 2;
+                carbon.sizeDelta = new Vector2(tam.x, alto);
+                llama.sizeDelta = new Vector2(tam.x, 3);
+                llama.anchoredPosition = new Vector2(0, -tam.y / 2 + alto);
+                llama.GetComponent<UnityEngine.UI.Image>().color = fuego[Mathf.FloorToInt(t * 20) % fuego.Length];
+                if (Random.value < 0.5f)
+                {
+                    var b = Capa_("Brasa", fuego[Random.Range(0, fuego.Length)]);
+                    b.sizeDelta = new Vector2(2, 2);
+                    b.anchoredPosition = new Vector2(Mathf.Round(Random.Range(-tam.x / 2, tam.x / 2)), -tam.y / 2 + alto);
+                    brasas.Add(b);
+                }
+                foreach (var b in brasas) if (b != null) b.anchoredPosition += new Vector2(0, 1);
+                desplazamiento += new Vector2(Mathf.Round(Random.Range(-1f, 1f)), 0);
+                yield return null;
+            }
+            for (float t = 0; t < 0.25f; t += Time.deltaTime)
+            {
+                if (grupo != null) grupo.alpha = Mathf.Round((1 - t / 0.25f) * 4) / 4;
+                foreach (var b in brasas) if (b != null) b.anchoredPosition += new Vector2(0, 2);
+                yield return null;
+            }
+            Destroy(gameObject);
+        }
+
+        public IEnumerator Descartar(Vector3 hacia, float retraso)
+        {
+            if (retraso > 0) yield return new WaitForSeconds(retraso);
+            arrastrando = presentando = inspeccionada = false;
+            Capa(OrdenArrastre);
+            var desde = desplazamiento;
+            var destino = (Vector2)Raiz.InverseTransformPoint(hacia);
+            float alfa0 = grupo != null ? grupo.alpha : 1f;
+            const float dur = 0.28f;
+            for (float t = 0; t < dur; t += Time.deltaTime)
+            {
+                float k = t / dur;
+                desplazamiento = desplazamientoObjetivo = Vector2.Lerp(desde, destino, k * k);
+                escala = escalaObjetivo = Mathf.Lerp(1f, 0.5f, k);
+                if (grupo != null) grupo.alpha = Mathf.Lerp(alfa0, 0f, k);
+                yield return null;
+            }
+            Destroy(gameObject);
         }
 
         void Capa(int orden)

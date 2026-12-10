@@ -14,6 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosAumento
   id: filo
   nombre: Filo afilado
-  descripcion: "+10% de da\xF1o con todas tus cartas."
+  descripcion: "+15% de da\xF1o con todas tus cartas."
   calidad: 0
   icono: {fileID: 21300000, guid: 5b0d6e6a25bea4148acb9bd0ddea6750, type: 3}
+  silueta: {fileID: 0}
+  relieve: {fileID: 0}
+  aura: {fileID: 0}

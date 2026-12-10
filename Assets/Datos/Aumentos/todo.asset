@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosAumento
   id: todo
   nombre: Todo o nada
-  descripcion: "Jugar toda la mano o pasar sin jugar: +0.2 al multiplicador de da\xF1o, acumulable."
+  descripcion: "Jugar toda la mano o pasar sin jugar: +20% de da\xF1o, acumulable hasta 5 veces."
   calidad: 1
   icono: {fileID: 21300000, guid: 81b185e104342984c8d054b25573cda4, type: 3}
   silueta: {fileID: 0}

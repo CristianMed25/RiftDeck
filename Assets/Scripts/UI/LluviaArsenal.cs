@@ -16,6 +16,7 @@ namespace RiftDeck.UI
         public enum Nivel { Balas, Misiles, Nuclear }
 
         const float FpsEfecto = 24f;
+        const int EscalaProyectil = 2;
         const float FpsHongo = 12f;
 
         [SerializeField] CartasEspeciales cartas;
@@ -49,7 +50,10 @@ namespace RiftDeck.UI
 
         public IEnumerator Lanzar(Nivel nivel, int armas)
         {
-            var centro = (Vector2)Zona.InverseTransformPoint(objetivo.position);
+            // al centro del cuerpo (el pivote del sprite está en los pies y los bichos van a ×2 o ×3)
+            var cuerpo = objetivo.rect;
+            var centro = (Vector2)Zona.InverseTransformPoint(objetivo.TransformPoint(cuerpo.center));
+            var mitad = (Vector2)Zona.InverseTransformVector(objetivo.TransformVector(cuerpo.size)) * 0.4f;
             if (nivel == Nivel.Nuclear)
             {
                 yield return Caer(cartas.bomba, centro, 1.1f, null);
@@ -63,7 +67,7 @@ namespace RiftDeck.UI
             int vivas = 0;
             for (int i = 0; i < cuantas; i++)
             {
-                var destino = centro + new Vector2(Random.Range(-40f, 40f), Random.Range(-18f, 24f));
+                var destino = centro + new Vector2(Random.Range(-mitad.x, mitad.x), Random.Range(-mitad.y, mitad.y));
                 vivas++;
                 StartCoroutine(Contar(Caer(balas ? cartas.bala : cartas.misil, destino, duracion,
                     balas ? cartas.impacto : cartas.explosion), () => vivas--));
@@ -82,6 +86,8 @@ namespace RiftDeck.UI
         IEnumerator Caer(Sprite sprite, Vector2 destino, float duracion, Sprite[] efecto)
         {
             var img = Nueva(sprite);
+            // proyectiles a ×2: a ×1 un misil mide 4×12 y no se ve
+            img.rectTransform.sizeDelta = sprite.rect.size * EscalaProyectil;
             float alto = Zona.rect.height;
             var desde = new Vector2(destino.x + Random.Range(-30f, 30f), alto / 2 + 20);
             for (float t = 0; t < duracion; t += Time.deltaTime)
@@ -91,12 +97,15 @@ namespace RiftDeck.UI
                 yield return null;
             }
             Destroy(img.gameObject);
+            // la explosión primero y la cruz encima, para que no la tape
+            Coroutine fx = efecto != null && efecto.Length > 0 ? StartCoroutine(Efecto(efecto, destino, efecto == cartas.explosion ? 2 : 1)) : null;
             if (cartas.hitmarker != null) StartCoroutine(Marca(destino));
-            if (efecto != null && efecto.Length > 0) yield return Efecto(efecto, destino, 1);
+            if (fx != null) yield return fx;
         }
 
         IEnumerator Nuclear(Vector2 centro)
         {
+            SonidoRift.Efecto("nuclear", 0.03f);
             // el hongo sube desde los pies del enemigo, a x2 y más lento que las explosiones
             if (cartas.hongo != null && cartas.hongo.Length > 0)
             {
@@ -132,11 +141,8 @@ namespace RiftDeck.UI
         {
             var img = Nueva(cartas.hitmarker);
             img.rectTransform.anchoredPosition = Redondear(donde);
-            img.rectTransform.localScale = Vector3.one * 2;
-            yield return new WaitForSeconds(0.04f);
-            img.rectTransform.localScale = Vector3.one;
-            yield return new WaitForSeconds(0.1f);
-            Destroy(img.gameObject);
+            img.transform.SetAsLastSibling();
+            yield return Hitmarker.Animar(img);
         }
 
         IEnumerator Efecto(Sprite[] cuadros, Vector2 donde, int escala) =>

@@ -56,6 +56,15 @@ namespace RiftDeck.UI
         {
             panelResistencias.SetActive(false);
             botonResistencias.onClick.AddListener(() => panelResistencias.SetActive(!panelResistencias.activeSelf));
+            // encima de la barra de vida y sus etiquetas (ahora crece hacia abajo con los estados)
+            panelResistencias.transform.SetAsLastSibling();
+            // el botón ? queda encima del panel (si no, el panel lo tapa y no se puede cerrar)
+            botonResistencias.transform.SetAsLastSibling();
+            // tocar el panel también lo cierra
+            var cerrar = panelResistencias.GetComponent<UnityEngine.UI.Button>();
+            if (cerrar == null) cerrar = panelResistencias.AddComponent<UnityEngine.UI.Button>();
+            cerrar.transition = UnityEngine.UI.Selectable.Transition.None;
+            cerrar.onClick.AddListener(() => panelResistencias.SetActive(false));
             posicionSprite = sprite.rectTransform.anchoredPosition;
             if (numeroFlotante != null) numeroFlotante.gameObject.SetActive(false);
             if (plantillaEstado != null) plantillaEstado.gameObject.SetActive(false);
@@ -81,7 +90,8 @@ namespace RiftDeck.UI
             {
                 NivelEnemigo.Normal => ("Normal", PaletaUI.Menta),
                 NivelEnemigo.Medio => ("Medio", PaletaUI.Oro),
-                _ => ("Élite", PaletaUI.Rosa),
+                NivelEnemigo.Elite => ("Élite", PaletaUI.Rosa),
+                _ => ("JEFE", PaletaUI.Rojo),
             };
 
             animacion.Cargar(datos.clips);
@@ -99,28 +109,109 @@ namespace RiftDeck.UI
                     var celda = rejillaResistencias.GetChild(i);
                     bool hay = i < tipos.tipos.Count;
                     celda.gameObject.SetActive(hay);
-                    if (hay) Celda(celda, tipos.tipos[i], datos.Multiplicador(tipos.tipos[i].id));
+                    if (hay) Celda(celda, tipos.tipos[i], datos.Porcentaje(tipos.tipos[i].id), datos.Absorbe(tipos.tipos[i].id));
                 }
             }
             MostrarEscudo(false);
         }
 
-        static void Celda(Transform celda, TiposDano.Tipo tipo, float m)
+        /// <summary>
+        /// Etiquetas de FFBE (§4.8): DÉBIL (&lt; 0), NORMAL (0), RESISTE (&gt; 0), INMUNE (≥ 100 %) y
+        /// ABSORBE (cruz verde). Siempre ícono + color + texto (daltonismo).
+        /// </summary>
+        static void Celda(Transform celda, TiposDano.Tipo tipo, float pct, bool absorbe)
         {
-            var color = m > 1f ? PaletaUI.Menta : m < 1f ? PaletaUI.Rosa : PaletaUI.Suave;
             celda.Find("Icono").GetComponent<UnityEngine.UI.Image>().sprite = tipo.icono;
             var valor = celda.Find("Valor").GetComponent<TMP_Text>();
-            valor.text = "x" + m.ToString("0.##", CultureInfo.InvariantCulture);
-            valor.color = m == 1f ? Color.white : color;
             var texto = celda.Find("Texto").GetComponent<TMP_Text>();
-            texto.text = m > 1f ? "Débil" : m < 1f ? "Resiste" : "Normal";
-            texto.color = color;
+            Color color;
+            if (absorbe) { valor.text = "+"; texto.text = "Absorbe"; color = PaletaUI.Menta; }
+            else if (pct >= 100f) { valor.text = "x0"; texto.text = "Inmune"; color = PaletaUI.Rosa; }
+            else
+            {
+                float m = 1f - Mathf.Max(-150f, pct) / 100f;
+                valor.text = "x" + m.ToString("0.##", CultureInfo.InvariantCulture);
+                texto.text = pct < 0 ? "Débil" : pct > 0 ? "Resiste" : "Normal";
+                color = pct < 0 ? PaletaUI.Menta : pct > 0 ? PaletaUI.Rosa : PaletaUI.Suave;
+            }
+            valor.color = !absorbe && pct == 0 ? Color.white : absorbe ? PaletaUI.Rojo : color;
+            texto.color = absorbe ? PaletaUI.Rojo : color;
+        }
+
+        TMP_Text textoEfectos;
+        float altoBasePanel = -1;
+
+        /// <summary>
+        /// Resistencias efectivas (con los debuffs: Perforado, Electrocutado, Corrosión, Maldición)
+        /// y, debajo de la rejilla, la lista de estados con sus turnos y la racha. El valor de una
+        /// casilla que bajó por un debuff va en Oro.
+        /// </summary>
+        public void MostrarEfectos(DatosEnemigo datos, TiposDano tipos, System.Func<string, float> pctEfectivo, string efectos)
+        {
+            if (datos == null || panelResistencias == null) return;
+            if (rejillaResistencias != null && tipos != null)
+                for (int i = 0; i < rejillaResistencias.childCount && i < tipos.tipos.Count; i++)
+                {
+                    var t = tipos.tipos[i];
+                    float base_ = datos.Porcentaje(t.id), ef = pctEfectivo(t.id);
+                    var celda = rejillaResistencias.GetChild(i);
+                    Celda(celda, t, ef, datos.Absorbe(t.id));
+                    if (ef < base_ && !datos.Absorbe(t.id)) celda.Find("Valor").GetComponent<TMP_Text>().color = PaletaUI.Oro;
+                }
+            var rt = (RectTransform)panelResistencias.transform;
+            if (altoBasePanel < 0) altoBasePanel = rt.sizeDelta.y;
+            if (textoEfectos == null)
+            {
+                var molde = panelResistencias.transform.Find("Titulo").GetComponent<TMP_Text>();
+                textoEfectos = Instantiate(molde, panelResistencias.transform);
+                textoEfectos.name = "Efectos";
+                textoEfectos.textWrappingMode = TextWrappingModes.Normal;
+                textoEfectos.richText = true;
+                textoEfectos.alignment = TextAlignmentOptions.TopLeft;
+                textoEfectos.lineSpacing = 12;
+                var r = textoEfectos.rectTransform;
+                r.anchoredPosition = new Vector2(6, -altoBasePanel + 2);
+                r.sizeDelta = new Vector2(rt.sizeDelta.x - 12, 8);
+            }
+            bool hay = !string.IsNullOrEmpty(efectos);
+            textoEfectos.gameObject.SetActive(hay);
+            textoEfectos.text = hay ? efectos : "";
+            float alto = hay ? Mathf.Ceil(textoEfectos.GetPreferredValues(textoEfectos.text, rt.sizeDelta.x - 12, 0).y) : 0;
+            textoEfectos.rectTransform.sizeDelta = new Vector2(rt.sizeDelta.x - 12, alto);
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, altoBasePanel + (hay ? alto + 6 : 0));
+        }
+
+        /// <summary>Niebla (sabotaje): oculta las resistencias de este turno.</summary>
+        public void OcultarResistencias(bool ocultas)
+        {
+            if (botonResistencias != null) botonResistencias.interactable = !ocultas;
+            if (ocultas && panelResistencias != null) panelResistencias.SetActive(false);
+            var t = botonResistencias != null ? botonResistencias.GetComponentInChildren<TMP_Text>() : null;
+            if (t != null) t.text = ocultas ? "~" : "?";
         }
 
         public void MostrarVida(int actual, int maxima)
         {
             barraVida.fillAmount = Mathf.Clamp01((float)actual / maxima);
             textoVida.text = Mathf.Max(0, actual).ToString("N0", Colombia) + "/" + maxima.ToString("N0", Colombia);
+        }
+
+        TMP_Text textoIntencion;
+
+        /// <summary>Intención del bicho (Fase 8): a la derecha de su nivel, en su color.</summary>
+        public void MostrarIntencion(string texto, Color color)
+        {
+            if (nivel == null) return;
+            if (textoIntencion == null)
+            {
+                var go = Instantiate(nivel.gameObject, nivel.transform.parent);
+                go.name = "Intencion";
+                textoIntencion = go.GetComponent<TMP_Text>();
+                textoIntencion.alignment = TextAlignmentOptions.TopRight;
+                textoIntencion.raycastTarget = false;
+            }
+            textoIntencion.text = texto ?? "";
+            textoIntencion.color = color;
         }
 
         /// <summary>Aviso de que el enemigo anulará el daño del turno.</summary>
@@ -135,9 +226,18 @@ namespace RiftDeck.UI
         IconoEstado conTooltip;
 
         /// <summary>Dibuja la fila de estados; el que es nuevo entra con un salto.</summary>
+        /// <summary>Máximo de íconos de estado a la vista (4 por fila, 4 filas a la izquierda del bicho).</summary>
+        public const int MaxIconosEstado = 16;
+
         public void MostrarEstados(IReadOnlyList<EstadoActivo> estados, EstadoActivo nuevo = null)
         {
             if (filaEstados == null) return;
+            // los buffs primero y, si no caben, se ven los primeros 16 (la lista del panel ? los tiene todos)
+            if (estados.Count > MaxIconosEstado)
+            {
+                var l = new List<EstadoActivo>(estados);
+                estados = l.GetRange(0, MaxIconosEstado);
+            }
             while (iconos.Count < estados.Count)
             {
                 var i = Instantiate(plantillaEstado, filaEstados);
@@ -227,6 +327,7 @@ namespace RiftDeck.UI
         public IEnumerator Curar(int cantidad, int desde, int hasta, int maxima)
         {
             animacion.Reproducir("idle");
+            SonidoRift.Efecto("curar");
             if (efectoCurar != null && efectoCurar.Length > 0) StartCoroutine(CuadrosSobreSprite(efectoCurar, 16f));
             if (numeroFlotante != null) StartCoroutine(Subir("+" + cantidad.ToString("N0", Colombia), PaletaUI.Menta));
             const float duracion = 0.8f;
@@ -334,6 +435,11 @@ namespace RiftDeck.UI
         public void Impacto(int dano, Color color, Vector2? donde, Efecto efecto)
         {
             animacion.Reproducir("golpe");
+            SonidoRift.Efecto(efecto switch
+            {
+                Efecto.Bala => "bala", Efecto.Explosion => "explosion", Efecto.ExplosionGrande => "boom",
+                Efecto.Fuego => "fuego", Efecto.Hielo => "hielo", Efecto.Rayo => "rayo", _ => "golpe",
+            }, 0.12f);
             StopCoroutine(nameof(Sacudir));
             StartCoroutine(nameof(Sacudir));
             var punto = donde.HasValue ? PuntoDelSprite(donde.Value) : NumeroCentro();
@@ -365,12 +471,30 @@ namespace RiftDeck.UI
             return fondo.parent != null ? fondo.parent : fondo;
         }
 
+        /// <summary>Un texto que sale flotando del enemigo ("¡ABSORBE!", "¡FALLA!").</summary>
+        public void Texto(string texto, Color color)
+        {
+            if (numeroFlotante != null) StartCoroutine(Flotar(texto, color, 0, NumeroCentro(), DireccionAlAzar()));
+        }
+
+        /// <summary>Deja el sprite visible y en su lugar (al cambiar de jugador, después de Morir).</summary>
+        public void Reaparecer()
+        {
+            sprite.color = Color.white;
+            sprite.rectTransform.anchoredPosition = posicionSprite;
+            animacion.Reproducir("idle");
+        }
+
+        /// <summary>Lo deja apagado (el bicho de este jugador ya murió).</summary>
+        public void Apagar() => sprite.color = new Color(1, 1, 1, 0.25f);
+
         /// <summary>Turno del enemigo: reproduce la animación de la acción.</summary>
         public void Actuar(string accion) => animacion.Reproducir(accion);
 
         public IEnumerator Morir()
         {
             animacion.Reproducir("muerte");
+            SonidoRift.Efecto("muerte", 0.05f);
             yield return new WaitForSeconds(animacion.Duracion("muerte") + 0.3f);
             for (float t = 0; t < 0.3f; t += Time.deltaTime)
             {
@@ -487,12 +611,8 @@ namespace RiftDeck.UI
             if (!arma || Efectos.hitmarker == null) yield break;
 
             var marca = NuevaImagen(capa, fondo, Efectos.hitmarker, punto);
-            // aparece al doble y se encoge, como el "tic" del acierto
-            marca.rectTransform.localScale = Vector3.one * 2;
-            yield return new WaitForSeconds(0.04f);
-            marca.rectTransform.localScale = Vector3.one;
-            yield return new WaitForSeconds(0.12f);
-            Destroy(marca.gameObject);
+            marca.transform.SetAsLastSibling();
+            yield return Hitmarker.Animar(marca);
         }
 
         IEnumerator Cuadros(

@@ -15,7 +15,7 @@ namespace RiftDeck.UI
         public static float Musica
         {
             get => PlayerPrefs.GetFloat("musica", 0.7f);
-            set { PlayerPrefs.SetFloat("musica", value); Guardar(); }
+            set { PlayerPrefs.SetFloat("musica", value); Guardar(); SonidoRift.ActualizarVolumen(); }
         }
 
         public static float Efectos
@@ -55,9 +55,21 @@ namespace RiftDeck.UI
             PlayerPrefs.Save();
         }
 
+        /// <summary>En línea cada uno trae su nombre de la sala (null si no hay partida en línea).</summary>
+        static string NombreEnLinea(int jugador)
+        {
+            if (ModoPartida.Jugadores != ModoJugadores.EnLinea || !RiftDeck.Red.SesionOnline.Activa) return null;
+            var n = jugador == 1 ? RiftDeck.Red.SesionOnline.NombreJ1 : RiftDeck.Red.SesionOnline.NombreJ2;
+            if (string.IsNullOrWhiteSpace(n)) return null;
+            n = n.Trim();
+            return n.Length > LargoNombre ? n.Substring(0, LargoNombre) : n;
+        }
+
         /// <summary>Para textos grandes: el nombre propio o "Jugador N".</summary>
         public static string Nombre(int jugador)
         {
+            var red = NombreEnLinea(jugador);
+            if (red != null) return red;
             var propio = NombrePropio(jugador);
             return propio != "" ? propio : "Jugador " + jugador;
         }
@@ -65,6 +77,8 @@ namespace RiftDeck.UI
         /// <summary>Para el HUD y las tablas: el nombre propio o "JN".</summary>
         public static string NombreCorto(int jugador)
         {
+            var red = NombreEnLinea(jugador);
+            if (red != null) return red;
             var propio = NombrePropio(jugador);
             return propio != "" ? propio : "J" + jugador;
         }
@@ -81,8 +95,8 @@ namespace RiftDeck.UI
         {
             int nivel = NivelesCalidad[Mathf.Clamp(Calidad, 0, NivelesCalidad.Length - 1)];
             if (nivel < QualitySettings.names.Length) QualitySettings.SetQualityLevel(nivel, true);
-            // todavía no hay música: los efectos mandan el volumen general
-            AudioListener.volume = Efectos;
+            // la música y los efectos van por separado (SonidoRift lee Musica y Efectos)
+            AudioListener.volume = 1f;
         }
 
         /// <summary>Borra el oro y los cosméticos; conserva las opciones y los nombres.</summary>

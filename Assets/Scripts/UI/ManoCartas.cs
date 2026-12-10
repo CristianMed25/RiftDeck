@@ -17,6 +17,12 @@ namespace RiftDeck.UI
     /// </summary>
     public class ManoCartas : MonoBehaviour
     {
+        const float UmbralMovimiento = 6f;   // unidades del canvas (640×360)
+        const float UmbralArrastre = 14f;
+        const float TiempoMantener = 0.25f;
+
+        enum Modo { Nada, Pendiente, Barrido, Arrastre }
+
         [SerializeField] RectTransform mano;
         [SerializeField] RectTransform zona;
         [SerializeField] UnityEngine.UI.Image marcoZona;
@@ -30,8 +36,10 @@ namespace RiftDeck.UI
 
         public event Action<CardView> PidioElegir;
         public event Action<CardView> PidioDevolver;
+        /// <summary>Texto del detalle de una carta (lo arma quien conoce al enemigo).</summary>
         public Func<CardView, string> Descripcion { get; set; }
         public TiposDano Tipos { get; set; }
+        /// <summary>Mientras es falso no se aceptan toques (animaciones, cambio de turno).</summary>
         public bool Activa
         {
             get => activa;
@@ -43,44 +51,27 @@ namespace RiftDeck.UI
                 ActualizarInteraccion();
             }
         }
+        bool activa = true;
+        CanvasGroup grupoInteraccion;
 
+        Modo modo;
         CardView presionada, inspeccionada, arrastrada;
         Vector2 inicio;
-        bool arrastrando;
+        float tiempoInicio;
+        bool vioDetalle;
         Color colorMarco;
         Canvas canvas;
         UnityEngine.UI.HorizontalLayoutGroup layoutMano, layoutZona;
-        CanvasGroup grupoInteraccion;
         float espaciadoMano, espaciadoZona;
-        bool activa = true;
 
         void Awake()
         {
             grupoInteraccion = GetComponent<CanvasGroup>();
-            if (grupoInteraccion == null)
-                grupoInteraccion = gameObject.AddComponent<CanvasGroup>();
+            if (grupoInteraccion == null) grupoInteraccion = gameObject.AddComponent<CanvasGroup>();
             ActualizarInteraccion();
-
-            var canvasLocal = GetComponentInParent<Canvas>();
-            if (canvasLocal == null)
-            {
-                Debug.LogError("ManoCartas: no existe un Canvas padre; no se pueden recibir eventos UI.", this);
-                return;
-            }
-
-            canvas = canvasLocal.rootCanvas;
-            if (canvas.transform.localScale == Vector3.zero)
-            {
-                Debug.LogWarning(
-                    "ManoCartas: el Canvas raíz inició con escala cero; se restablece a escala uno.",
-                    canvas);
-                canvas.transform.localScale = Vector3.one;
-            }
-
             var fondoMano = GetComponent<UnityEngine.UI.Graphic>();
-            if (fondoMano != null)
-                fondoMano.raycastTarget = false;
-
+            if (fondoMano != null) fondoMano.raycastTarget = false;
+            canvas = GetComponentInParent<Canvas>().rootCanvas;
             if (marcoZona != null) colorMarco = marcoZona.color;
             layoutMano = mano.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
             layoutZona = zona.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
@@ -97,6 +88,10 @@ namespace RiftDeck.UI
             grupoInteraccion.blocksRaycasts = activa;
         }
 
+        /// <summary>
+        /// Si las cartas no caben (mano grande, arcanos, pantalla 16:9), se enciman: el
+        /// espacio entre ellas baja, incluso a negativo, en unidades enteras.
+        /// </summary>
         static void Acomodar(RectTransform contenedor, UnityEngine.UI.HorizontalLayoutGroup layout, float espaciado)
         {
             if (layout == null) return;
@@ -125,6 +120,64 @@ namespace RiftDeck.UI
                 PidioElegir?.Invoke(carta);
         }
 
+        /// <summary>Las cartas jugadas se van al descarte (animadas).</summary>
+        public void DescartarZona() => Descartar(CartasEnZona());
+
+        /// <summary>La mano que no se jugó se va al descarte al pasar el turno.</summary>
+        public void DescartarMano() => Descartar(CartasEnMano());
+
+        /// <summary>Quita una carta de la mano o la zona con la animación de descarte.</summary>
+        public void Descartar(CardView carta) => Descartar(new List<CardView> { carta });
+
+        /// <summary>Quema cartas de la mano (se desborda o se queman a propósito), con su animación.</summary>
+        public void Quemar(List<CardView> cartas)
+        {
+            int n = 0;
+            foreach (var carta in cartas)
+            {
+                if (carta == null) continue;
+                if (carta == inspeccionada) Inspeccionar(null);
+                carta.Mano = null;
+                var antes = carta.Visual.position;
+                carta.transform.SetParent(canvas.transform, true);
+                carta.transform.SetAsLastSibling();
+                carta.VolarDesde(antes);
+                if (carta.isActiveAndEnabled) carta.StartCoroutine(carta.Quemar(n++ * 0.08f));
+                else Destroy(carta.gameObject);
+            }
+        }
+
+        /// <summary>Saca las cartas de la mano sin descartarlas (se guardan para el próximo turno).</summary>
+        public void Guardar(List<CardView> cartas, Transform donde)
+        {
+            foreach (var carta in cartas)
+            {
+                if (carta == null) continue;
+                if (carta == inspeccionada) Inspeccionar(null);
+                carta.Mano = null;
+                carta.transform.SetParent(donde, false);
+            }
+        }
+
+        void Descartar(List<CardView> cartas)
+        {
+            var destino = origenReparto != null ? origenReparto.position : mano.position;
+            int n = 0;
+            foreach (var carta in cartas)
+            {
+                if (carta == null) continue;
+                if (carta == inspeccionada) Inspeccionar(null);
+                carta.Mano = null;
+                // sale del layout ya, para que no cuente en la mano, y vuela desde donde estaba
+                var antes = carta.Visual.position;
+                carta.transform.SetParent(canvas.transform, true);
+                carta.transform.SetAsLastSibling();
+                carta.VolarDesde(antes);
+                if (carta.isActiveAndEnabled) carta.StartCoroutine(carta.Descartar(destino, n++ * 0.04f));
+                else Destroy(carta.gameObject);
+            }
+        }
+
         static List<CardView> Cartas(RectTransform contenedor)
         {
             var lista = new List<CardView>();
@@ -135,12 +188,21 @@ namespace RiftDeck.UI
 
         readonly List<CardView> porRepartir = new List<CardView>();
 
+        /// <summary>La carta entra a la mano; al final del cuadro se reparten todas las nuevas.</summary>
         public void Agregar(CardView carta)
         {
             carta.Mano = this;
             carta.transform.SetParent(mano, false);
             carta.Esconder();
             porRepartir.Add(carta);
+        }
+
+        /// <summary>Vuelve a la mano sin animación de reparto (la mano guardada del turno anterior).</summary>
+        public void AgregarSinReparto(CardView carta)
+        {
+            carta.Mano = this;
+            carta.transform.SetParent(mano, false);
+            carta.MostrarYa();
         }
 
         void LateUpdate()
@@ -249,6 +311,7 @@ namespace RiftDeck.UI
             carta.IndiceMano = carta.transform.GetSiblingIndex();
             Mover(carta, zona, zona.childCount);
             carta.SetEnZona(true);
+            // al centro de la pantalla, frente a la cámara, y después a su lugar
             var lienzo = (RectTransform)canvas.transform;
             carta.Presentar(lienzo.TransformPoint(lienzo.rect.center));
         }
@@ -257,27 +320,6 @@ namespace RiftDeck.UI
         {
             Mover(carta, mano, Mathf.Min(carta.IndiceMano, mano.childCount));
             carta.SetEnZona(false);
-        }
-
-        /// <summary>Destruye las cartas jugadas y las retira de la mano visual.</summary>
-        public void DescartarZona()
-        {
-            foreach (var carta in CartasEnZona())
-                Descartar(carta);
-        }
-
-        /// <summary>Limpia la mano visual al cambiar de jugador.</summary>
-        public void DescartarMano()
-        {
-            foreach (var carta in CartasEnMano())
-                Descartar(carta);
-        }
-
-        void Descartar(CardView carta)
-        {
-            if (carta == null) return;
-            carta.transform.SetParent(null, false);
-            Destroy(carta.gameObject);
         }
 
         void Mover(CardView carta, RectTransform destino, int indice)
@@ -295,81 +337,113 @@ namespace RiftDeck.UI
 
         public void Entrar(CardView carta, PointerEventData e)
         {
-            if (Activa && !arrastrando && EsMouse(e)) Inspeccionar(carta);
+            // solo el mouse "pasa por encima"; en táctil el detalle sale al mantener
+            if (Activa && modo == Modo.Nada && EsMouse(e)) Inspeccionar(carta);
         }
 
         public void Salir(CardView carta, PointerEventData e)
         {
-            if (!arrastrando && inspeccionada == carta) Inspeccionar(null);
+            if (modo == Modo.Nada && inspeccionada == carta) Inspeccionar(null);
         }
 
         public void Presionar(CardView carta, PointerEventData e)
         {
-            if (!Activa || carta == null) return;
+            if (!Activa || modo != Modo.Nada || carta == null) return;
             presionada = carta;
+            modo = Modo.Pendiente;
             inicio = e.position;
-            arrastrando = false;
+            tiempoInicio = Time.unscaledTime;
+            vioDetalle = false;
         }
 
         void Update()
         {
             Acomodar(mano, layoutMano, espaciadoMano);
             Acomodar(zona, layoutZona, espaciadoZona);
+            if (modo == Modo.Pendiente && !vioDetalle && Time.unscaledTime - tiempoInicio >= TiempoMantener)
+            {
+                Inspeccionar(presionada);
+                vioDetalle = true;
+            }
         }
 
         public void Arrastrar(CardView carta, PointerEventData e)
         {
-            if (!Activa || presionada != carta) return;
-            if (!arrastrando && (e.position - inicio).magnitude >= 8f)
+            if (modo == Modo.Nada) return;
+            Vector2 delta = (e.position - inicio) / canvas.scaleFactor;
+
+            if (modo == Modo.Pendiente)
             {
-                arrastrando = true;
-                arrastrada = carta;
-                carta.EmpezarArrastre(e);
+                if (EnZona(presionada))
+                {
+                    if (delta.magnitude > UmbralMovimiento) EmpezarArrastre(presionada, e);
+                }
+                else if (delta.y > UmbralArrastre && delta.y > Mathf.Abs(delta.x)) EmpezarArrastre(presionada, e);
+                else if (delta.magnitude > UmbralMovimiento) modo = Modo.Barrido;
             }
 
-            if (!arrastrando) return;
-            carta.SeguirPuntero(e);
-            if (marcoZona != null)
-                marcoZona.color = EnZona(e.position) ? PaletaUI.Oro : colorMarco;
+            if (modo == Modo.Barrido)
+            {
+                var debajo = CartaBajo(e.position.x);
+                if (debajo != null) Inspeccionar(debajo);
+                // del barrido se pasa a arrastrar la carta que está levantada
+                if (ArribaDeLaMano(e) && inspeccionada != null) EmpezarArrastre(inspeccionada, e);
+            }
+
+            if (modo == Modo.Arrastre)
+            {
+                arrastrada.SeguirPuntero(e);
+                if (marcoZona != null)
+                    marcoZona.color = SeQuedaEnZona(arrastrada, e) ? PaletaUI.Oro : colorMarco;
+            }
         }
 
         public void Soltar(CardView carta, PointerEventData e)
         {
-            if (!Activa || presionada != carta)
+            if (!Activa) { Cancelar(); return; }
+            switch (modo)
             {
-                Cancelar();
-                return;
+                case Modo.Pendiente:
+                    Inspeccionar(null);
+                    if (!vioDetalle)
+                    {
+                        if (EnZona(presionada)) PidioDevolver?.Invoke(presionada);
+                        else PidioElegir?.Invoke(presionada);
+                    }
+                    break;
+                case Modo.Barrido:
+                    Inspeccionar(null);
+                    break;
+                case Modo.Arrastre:
+                    var c = arrastrada;
+                    bool quedaEnZona = SeQuedaEnZona(c, e);
+                    c.TerminarArrastre();
+                    Inspeccionar(null);
+                    if (EnZona(c) && !quedaEnZona) PidioDevolver?.Invoke(c);
+                    else if (!EnZona(c) && quedaEnZona) PidioElegir?.Invoke(c);
+                    if (marcoZona != null) marcoZona.color = colorMarco;
+                    break;
             }
-
-            var seleccionada = presionada;
-            bool estabaEnZona = EnZona(seleccionada);
-            bool quedaEnZona = EnZona(e.position);
-            if (arrastrando) seleccionada.TerminarArrastre();
-            if (arrastrando && marcoZona != null) marcoZona.color = colorMarco;
-
-            if (estabaEnZona != quedaEnZona)
-            {
-                if (quedaEnZona) PidioElegir?.Invoke(seleccionada);
-                else PidioDevolver?.Invoke(seleccionada);
-            }
-            else if (!arrastrando)
-            {
-                if (estabaEnZona) PidioDevolver?.Invoke(seleccionada);
-                else PidioElegir?.Invoke(seleccionada);
-            }
-
-            Inspeccionar(null);
+            modo = Modo.Nada;
             presionada = arrastrada = null;
-            arrastrando = false;
         }
 
+        /// <summary>Cancela lo que se esté haciendo (al pasar turno, por ejemplo).</summary>
         public void Cancelar()
         {
             if (arrastrada != null) arrastrada.TerminarArrastre();
             Inspeccionar(null);
+            modo = Modo.Nada;
             presionada = arrastrada = null;
-            arrastrando = false;
             if (marcoZona != null) marcoZona.color = colorMarco;
+        }
+
+        void EmpezarArrastre(CardView carta, PointerEventData e)
+        {
+            modo = Modo.Arrastre;
+            arrastrada = carta;
+            Inspeccionar(null);
+            carta.EmpezarArrastre(e);
         }
 
         void Inspeccionar(CardView carta)
@@ -385,14 +459,36 @@ namespace RiftDeck.UI
             else if (detalle != null) detalle.Ocultar();
         }
 
-
-        bool EnZona(Vector2 pantalla)
+        /// <summary>La carta de la mano más cercana en horizontal al dedo.</summary>
+        CardView CartaBajo(float x)
         {
-            return RectTransformUtility.RectangleContainsScreenPoint(zona, pantalla, null);
+            CardView mejor = null;
+            float distancia = float.MaxValue;
+            foreach (var c in CartasEnMano())
+            {
+                float d = Mathf.Abs(RectTransformUtility.WorldToScreenPoint(null, c.Raiz.position).x - x);
+                if (d < distancia) { distancia = d; mejor = c; }
+            }
+            return mejor;
         }
 
+        /// <summary>
+        /// La línea entre la mano y la zona de jugada es el borde de abajo de la zona (la
+        /// caja de la mano es más alta que las cartas y se mete debajo de la zona).
+        /// </summary>
+        bool ArribaDeLaMano(PointerEventData e)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(zona, e.position, null, out var p);
+            return p.y > zona.rect.yMin;
+        }
+
+        /// <summary>
+        /// Desde la mano basta con subirla por encima de esa línea; desde la zona, hay
+        /// que bajarla hasta la mano para devolverla.
+        /// </summary>
+        bool SeQuedaEnZona(CardView carta, PointerEventData e) => ArribaDeLaMano(e);
+
         static bool EsMouse(PointerEventData e) =>
-            e is ExtendedPointerEventData x && x.pointerType == UIPointerType.MouseOrPen ||
-            !(e is ExtendedPointerEventData) && e.pointerId < 0;
+            e is ExtendedPointerEventData x ? x.pointerType == UIPointerType.MouseOrPen : e.pointerId < 0;
     }
 }

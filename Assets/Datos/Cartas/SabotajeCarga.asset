@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d7f0f9f8d7a4d5ba1a5d7b6c8e9f003, type: 3}
+  m_Name: SabotajeCarga
+  m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.Combate.CartaSO
+  id: SabotajeCarga
+  nombreCarta: Carga secreta
+  costo: 1
+  valorBase: 0
+  tipoDano: 8
+  elementosExtra: 
+  velocidad: 0
+  categoria: 1
+  sabotaje: 10
+  respuesta: 0
+  utilidad: 0
+  cantidad: 1
+  descripcion: "Se esconde en una carta de la mano del rival. Si la juega, no da\xF1a: cura a su bicho, le da Barrera o le limpia los debuffs."
+  spriteIlustracion: {fileID: 0}
+  iconoCentro: {fileID: 21300000, guid: b4263344ff017f248a9317bb9dfada4a, type: 3}
+  disparos: 1
+  compuestos: []
+  especial: 
+  quemarAlJugar: 0
