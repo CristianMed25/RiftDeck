@@ -140,22 +140,29 @@ namespace RiftDeck.Combate
         }
 
         /// <summary>Estados del bicho con sus turnos, la racha y el imbuir del jugador, para el panel.</summary>
+        /// <summary>
+        /// Lista compacta para el panel ?: dos estados por línea, "Nombre xN · 3 t" (el detalle de
+        /// cada uno sale al pasar el dedo por su ícono). Las resistencias que bajaron ya van en Oro
+        /// en las casillas de arriba.
+        /// </summary>
         string TextoEfectos(Enfrentamiento e)
         {
-            var l = new List<string>();
+            var estados = new List<string>();
             foreach (var x in e.estados)
             {
                 if (x.datos == null || x.datos.enCartas) continue;
                 string color = ColorUtility.ToHtmlStringRGB(x.datos.esBuff ? PaletaUI.Menta : PaletaUI.Rosa);
                 string cargas = x.cargas > 1 ? $" x{x.cargas}" : "";
-                string dura = x.turnos <= 0 ? "todo el combate" : x.turnos == 1 ? "1 turno" : $"{x.turnos} turnos";
-                string efecto = !string.IsNullOrEmpty(x.datos.resumen) ? $": {x.datos.resumen}" : "";
-                l.Add($"<color=#{color}>{x.datos.nombre}{cargas}</color>{efecto} ({dura})");
+                string dura = x.turnos <= 0 ? "siempre" : $"{x.turnos} t";
+                estados.Add($"<color=#{color}>{x.datos.nombre}{cargas}</color> · {dura}");
             }
+            var l = new List<string>();
+            for (int i = 0; i < estados.Count; i += 2)
+                l.Add(estados[i] + (i + 1 < estados.Count ? "<pos=50%>" + estados[i + 1] : ""));
             var racha = TextoRacha(e);
             if (racha != null) l.Add($"<color=#{ColorUtility.ToHtmlStringRGB(PaletaUI.Oro)}>{racha}</color>");
             if (e.imbuirTurnos > 0)
-                l.Add($"<color=#{ColorUtility.ToHtmlStringRGB(PaletaUI.Violeta)}>Tu {catalogo.Nombre(e.imbuirFisico)} lleva {catalogo.Nombre(e.imbuirElemento)}</color> ({(e.imbuirTurnos == 1 ? "este turno" : "2 turnos")})");
+                l.Add($"<color=#{ColorUtility.ToHtmlStringRGB(PaletaUI.Violeta)}>{catalogo.Nombre(e.imbuirFisico)} imbuido en {catalogo.Nombre(e.imbuirElemento)}</color> · {(e.imbuirTurnos == 1 ? "este turno" : "2 t")}");
             return string.Join("\n", l);
         }
 
@@ -172,7 +179,7 @@ namespace RiftDeck.Combate
             if (string.IsNullOrEmpty(e.rachaTipo) || e.rachaCuenta <= 0 || EstadoBase(e.rachaTipo) == null) return null;
             var d = EstadoPorId(EstadoBase(e.rachaTipo));
             int pct = Mathf.RoundToInt(Mathf.Min(1f, ProbPorGolpe * (e.rachaCuenta + 1)) * 100);
-            return $"Racha {catalogo.Nombre(e.rachaTipo)} ×{e.rachaCuenta}: próximo golpe {pct} % de {(d != null ? d.nombre : "estado")}";
+            return $"Racha {catalogo.Nombre(e.rachaTipo)} ×{e.rachaCuenta}: {pct} % de {(d != null ? d.nombre : "estado")}";
         }
 
         static string EstadoBase(string elemento)

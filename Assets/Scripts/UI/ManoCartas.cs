@@ -195,6 +195,14 @@ namespace RiftDeck.UI
             porRepartir.Add(carta);
         }
 
+        /// <summary>Vuelve a la mano sin animación de reparto (la mano guardada del turno anterior).</summary>
+        public void AgregarSinReparto(CardView carta)
+        {
+            carta.Mano = this;
+            carta.transform.SetParent(mano, false);
+            carta.MostrarYa();
+        }
+
         void LateUpdate()
         {
             if (porRepartir.Count == 0) return;

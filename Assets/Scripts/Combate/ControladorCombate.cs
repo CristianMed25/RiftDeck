@@ -168,21 +168,22 @@ namespace RiftDeck.Combate
             if (botonSaltarTurno != null) botonSaltarTurno.onClick.RemoveListener(SaltarTurno);
         }
 
-        const int TamanoMazo = 40;
-
         /// <summary>
-        /// Mazo inicial: 40 cartas al azar de todas las cartas base del catálogo (ataque y utilidad).
-        /// La semilla es la de la partida, así que los dos jugadores tienen el mismo mazo y en el
-        /// mismo orden: los diferencia cómo lo usan y qué aumentos eligen.
+        /// Mazo inicial: las 45 cartas base (cada tipo de daño con costo 1 a 5) + las 5 de utilidad,
+        /// y después 5 sabotajes y las respuestas. Se baraja con la semilla de la partida, así que
+        /// los dos jugadores tienen el mismo mazo y en el mismo orden: los diferencia cómo lo usan
+        /// y qué aumentos eligen.
         /// </summary>
         void ArmarMazo(Enfrentamiento e)
         {
             e.mazo.Clear();
-            var pool = new List<CartaSO>();
-            foreach (var c in mazoInicializador.Catalogo) if (c != null) pool.Add(c);
-            var rng = new System.Random(ModoPartida.Flujo("mazo_base"));
-            for (int i = pool.Count - 1; i > 0; i--) { int k = rng.Next(i + 1); (pool[i], pool[k]) = (pool[k], pool[i]); }
-            e.mazo.AddRange(pool.GetRange(0, Mathf.Min(TamanoMazo, pool.Count)));
+            foreach (var c in mazoInicializador.Catalogo)
+            {
+                if (c == null) continue;
+                // en Solo no hay sabotajes: Antimagia no sirve
+                if (ModoPartida.Solo && c.utilidad == TipoUtilidad.Antimagia) continue;
+                e.mazo.Add(c);
+            }
             e.Barajar(e.mazo);
             ArmarMazoSabotaje(e);
         }
@@ -204,6 +205,7 @@ namespace RiftDeck.Combate
                 e.imbuirTurnos = 0; e.imbuyoEnTurno = -1;
                 e.mana.NuevoEnemigo();
                 e.turno = 0;
+                e.turnoPreparado = false;
                 e.muerto = e.sinTurnos = false;
                 // Solo: J2 no juega (su lado queda terminado desde el principio)
                 if (ModoPartida.Solo && e.jugador == 2) e.sinTurnos = true;
@@ -249,10 +251,15 @@ namespace RiftDeck.Combate
         // ---------------------------------------------------------------- turnos
 
         /// <summary>Empieza el turno de e: sube el turno y el maná, roba la mano y revisa sabotajes.</summary>
-        IEnumerator EmpezarTurno(Enfrentamiento e)
+        /// <summary>
+        /// La parte del turno que se ve quieta: maná nuevo, intención del bicho y la mano guardada.
+        /// Se hace con "Pasa el dispositivo" tapando la pantalla, para que al destaparla ya esté todo
+        /// listo (antes se veía un instante el maná del turno anterior, en 0, y las cartas grises).
+        /// </summary>
+        void PrepararTurno(Enfrentamiento e)
         {
-            ocupado = true;
-            Sonar("turno", 0.02f);
+            if (e.turnoPreparado) return;
+            e.turnoPreparado = true;
             e.turno++;
             e.mana.EmpezarTurno(e.turno);
             e.jugoEsteTurno = e.bonoCadenaDado = false;
@@ -263,6 +270,17 @@ namespace RiftDeck.Combate
             e.rachaCuenta = 0;
             DecidirIntencion(e);
             if (panelEnemigo != null) panelEnemigo.OcultarResistencias(false);
+            manoCartas.DescartarMano();
+            marcadas.Clear();
+            RecuperarMano(e);
+        }
+
+        IEnumerator EmpezarTurno(Enfrentamiento e)
+        {
+            ocupado = true;
+            Sonar("turno", 0.02f);
+            PrepararTurno(e);
+            e.turnoPreparado = false;
             RobarMano(e);
             AumentosAlEmpezarTurno(e);
             PrismaticosAlEmpezarTurno(e);
@@ -274,14 +292,11 @@ namespace RiftDeck.Combate
         }
 
         /// <summary>
-        /// Vuelve la mano guardada y roba: al menos 3 (4 con Mano grande, más si le metieron una
+        /// Roba (la mano guardada ya volvió en PrepararTurno): al menos 2 (3 con Mano grande, más si le metieron una
         /// Avalancha) o hasta tener 5. Si se desborda, se queman las más viejas.
         /// </summary>
         void RobarMano(Enfrentamiento e)
         {
-            manoCartas.DescartarMano();
-            marcadas.Clear();
-            RecuperarMano(e);
             var penitencia = e.enemigo != null ? e.enemigo.estadoCartas : null;
             if (penitencia != null)
                 foreach (var v in manoCartas.CartasEnMano()) foreach (var x in v.Estados) if (x == penitencia) marcadas.Add(v);
@@ -341,7 +356,7 @@ namespace RiftDeck.Combate
                             // con la pantalla tapada: así no se ve la mano del otro
                             partida.SiguienteTurno();
                             MostrarEnemigoDe(Actual);
-                            manoCartas.DescartarMano();
+                            PrepararTurno(Actual);
                             Refrescar();
                         });
                 else partida.SiguienteTurno();

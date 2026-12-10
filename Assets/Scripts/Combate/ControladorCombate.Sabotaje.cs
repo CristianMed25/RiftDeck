@@ -81,6 +81,8 @@ namespace RiftDeck.Combate
         /// <summary>Carga secreta: se esconde en una carta al azar de la mano guardada del rival.</summary>
         string EsconderCarga(Enfrentamiento rival, System.Random azar)
         {
+            // Antimagia del rival: la carga se pierde
+            if (rival.sellado) { rival.sellado = false; return "sellado"; }
             var cartas = new List<CardView>();
             foreach (Transform t in Guardadas(rival))
                 if (t.TryGetComponent<CardView>(out var v) && v.Carta != null && v.Carta.EsAtaque && string.IsNullOrEmpty(v.cargaSecreta)) cartas.Add(v);
@@ -92,6 +94,7 @@ namespace RiftDeck.Combate
         }
 
         static string TextoCarga(string c) => c == "cura" ? "cura a su bicho" : c == "barrera" ? "le da una Barrera" : "le limpia los debuffs";
+        const string CargaSellada = "sellado";
 
         /// <summary>Al jugar una carta con carga: no daña, y la carga ayuda al bicho.</summary>
         IEnumerator DispararCargas(Enfrentamiento e, List<CardView> zona, List<CartaDano> cartas)
@@ -124,6 +127,22 @@ namespace RiftDeck.Combate
                 MostrarAviso($"{v.Carta.nombreCarta} llevaba una carga: {TextoCarga(carga)}");
                 Refrescar();
             }
+        }
+
+        /// <summary>
+        /// Antimagia (Rápida): destruye los sabotajes boca abajo de tu lado y las cargas secretas de
+        /// tu mano, y te sella: el próximo sabotaje que se active contra ti se anula.
+        /// </summary>
+        IEnumerator Antimagia(Enfrentamiento e)
+        {
+            int quitados = e.sabotajes.Count;
+            e.sabotajes.Clear();
+            foreach (var v in manoCartas.CartasEnMano())
+                if (!string.IsNullOrEmpty(v.cargaSecreta)) { v.cargaSecreta = null; quitados++; }
+            e.sellado = true;
+            Sonar("curar");
+            yield return Aviso(quitados > 0 ? $"Destruye {quitados} sabotaje{(quitados > 1 ? "s" : "")} y te sella contra el próximo"
+                : "Te sella: el próximo sabotaje contra ti se anula", "¡ANTIMAGIA!", PaletaUI.Menta, null, 16);
         }
 
         /// <summary>Arcano de sabotaje: pone gratis un sabotaje al azar boca abajo en el lado del rival.</summary>
@@ -181,10 +200,12 @@ namespace RiftDeck.Combate
             if (p != null)
             {
                 int ok = 0;
-                string pie = carga != null
+                string pie = carga == CargaSellada
+                    ? $"La Antimagia de {Ajustes.NombreCorto(Rival.jugador)} la anuló."
+                    : carga != null
                     ? $"Escondida en una carta de {Ajustes.NombreCorto(Rival.jugador)}: si la juega, {TextoCarga(carga)}. No sabrá cuál es."
                     : $"{Ajustes.NombreCorto(Rival.jugador)} verá que tiene {Rival.sabotajes.Count} boca abajo, pero no cuál.";
-                yield return p.Mostrar(carga != null ? "CARGA ESCONDIDA" : "SABOTAJE COLOCADO",
+                yield return p.Mostrar(carga == CargaSellada ? "¡SELLADO!" : carga != null ? "CARGA ESCONDIDA" : "SABOTAJE COLOCADO",
                     carga != null ? "En la mano del rival" : $"Boca abajo en el lado de {Ajustes.NombreCorto(Rival.jugador)}",
                     $"{carta.nombreCarta}{(elemento != null ? " (" + catalogo.Nombre(elemento) + ")" : "")}\n{carta.descripcion}\n\n" + pie,
                     mazoInicializador.Crear(carta), new List<(string, Color)> { ("Listo", PaletaUI.Oro) }, i => ok = i);
@@ -235,6 +256,16 @@ namespace RiftDeck.Combate
         {
             bool estabaActiva = manoCartas.Activa;
             manoCartas.Activa = false;
+            if (e.sellado)
+            {
+                e.sellado = false;
+                if (panelEnemigo != null) panelEnemigo.Texto("¡SELLADO!", PaletaUI.Menta);
+                MostrarAviso($"Antimagia anuló {s.carta.nombreCarta}");
+                yield return new WaitForSeconds(0.6f);
+                manoCartas.Activa = estabaActiva;
+                Refrescar();
+                yield break;
+            }
             var p = Pantalla();
             // respuestas en la mano: Rápidas que alcancen
             var respuestas = new List<CardView>();

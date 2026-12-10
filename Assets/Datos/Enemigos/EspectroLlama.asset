@@ -15,7 +15,7 @@ MonoBehaviour:
   nombre: Espectro
   nivel: 2
   vida: 250
-  escala: 1
+  escala: 2
   ataque: 3
   limiteTurnos: 8
   espiritu: 0

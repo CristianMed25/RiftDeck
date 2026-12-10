@@ -50,7 +50,8 @@ namespace RiftDeck.Combate
             var g = Guardadas(e);
             var lista = new List<CardView>();
             foreach (Transform t in g) if (t.TryGetComponent<CardView>(out var v)) lista.Add(v);
-            foreach (var v in lista) manoCartas.Agregar(v);
+            // ya estaban en la mano: vuelven sin volar desde el mazo (solo las nuevas se reparten)
+            foreach (var v in lista) manoCartas.AgregarSinReparto(v);
         }
 
         /// <summary>Roba n cartas del mazo (Póker las cambia) y quema lo que desborde.</summary>
@@ -171,6 +172,12 @@ namespace RiftDeck.Combate
                     e.mana.SumarReserva(elegidas.Count);
                     if (panelEnemigo != null) panelEnemigo.Texto($"+{elegidas.Count} RESERVA", PaletaUI.VioletaReserva);
                 }
+            }
+            else if (c.utilidad == TipoUtilidad.Antimagia)
+            {
+                ocupado = true;
+                PagarUtilidad(e, vista);
+                yield return Antimagia(e);
             }
             else
             {

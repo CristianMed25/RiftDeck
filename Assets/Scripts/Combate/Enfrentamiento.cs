@@ -44,6 +44,10 @@ namespace RiftDeck.Combate
         public readonly List<CartaSO> agotadas = new List<CartaSO>();
         /// <summary>Sabotajes: cartas de más en el próximo robo (Avalancha) y mano máxima de menos (Mano corta).</summary>
         public int robarExtra, capacidadMenos;
+        /// <summary>Ya se preparó el turno (maná, intención y mano) con la pantalla tapada.</summary>
+        public bool turnoPreparado;
+        /// <summary>Antimagia: el próximo sabotaje que se active contra este jugador se anula.</summary>
+        public bool sellado;
         /// <summary>Tríos de arcanos de sabotaje: los sabotajes cuestan esto menos de reserva.</summary>
         public int descuentoSabotaje;
         public string rachaTipo;

@@ -15,7 +15,7 @@ MonoBehaviour:
   nombre: "G\xF3lem de hielo"
   nivel: 1
   vida: 160
-  escala: 2
+  escala: 3
   ataque: 3
   limiteTurnos: 8
   espiritu: 0

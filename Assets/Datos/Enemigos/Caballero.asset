@@ -15,7 +15,7 @@ MonoBehaviour:
   nombre: Caballero
   nivel: 3
   vida: 220
-  escala: 2
+  escala: 3
   ataque: 3
   limiteTurnos: 12
   espiritu: 0

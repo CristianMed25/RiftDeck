@@ -31,8 +31,8 @@ namespace RiftDeck.Combate
 
     public enum CategoriaCarta { Ataque, Sabotaje, Respuesta, Utilidad }
 
-    /// <summary>Cartas de utilidad: robar, reciclar (quema 1 y roba 2) o purgar (quema y gana reserva).</summary>
-    public enum TipoUtilidad { Ninguna, Robar, Reciclar, Purgar }
+    /// <summary>Cartas de utilidad: robar, reciclar (quema 1 y roba 2), purgar (quema y gana reserva) o antimagia (sabotajes).</summary>
+    public enum TipoUtilidad { Ninguna, Robar, Reciclar, Purgar, Antimagia }
 
     public enum TipoSabotaje { Ninguno, CeboElemental, Niebla, Rompecadenas, Impuesto, EscudoPrestado, Panico, Saqueo, ManoCorta, Inflacion, CargaSecreta, Avalancha }
 

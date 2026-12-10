@@ -58,6 +58,13 @@ namespace RiftDeck.UI
             botonResistencias.onClick.AddListener(() => panelResistencias.SetActive(!panelResistencias.activeSelf));
             // encima de la barra de vida y sus etiquetas (ahora crece hacia abajo con los estados)
             panelResistencias.transform.SetAsLastSibling();
+            // el botón ? queda encima del panel (si no, el panel lo tapa y no se puede cerrar)
+            botonResistencias.transform.SetAsLastSibling();
+            // tocar el panel también lo cierra
+            var cerrar = panelResistencias.GetComponent<UnityEngine.UI.Button>();
+            if (cerrar == null) cerrar = panelResistencias.AddComponent<UnityEngine.UI.Button>();
+            cerrar.transition = UnityEngine.UI.Selectable.Transition.None;
+            cerrar.onClick.AddListener(() => panelResistencias.SetActive(false));
             posicionSprite = sprite.rectTransform.anchoredPosition;
             if (numeroFlotante != null) numeroFlotante.gameObject.SetActive(false);
             if (plantillaEstado != null) plantillaEstado.gameObject.SetActive(false);
@@ -219,9 +226,18 @@ namespace RiftDeck.UI
         IconoEstado conTooltip;
 
         /// <summary>Dibuja la fila de estados; el que es nuevo entra con un salto.</summary>
+        /// <summary>Máximo de íconos de estado a la vista (4 por fila, 4 filas a la izquierda del bicho).</summary>
+        public const int MaxIconosEstado = 16;
+
         public void MostrarEstados(IReadOnlyList<EstadoActivo> estados, EstadoActivo nuevo = null)
         {
             if (filaEstados == null) return;
+            // los buffs primero y, si no caben, se ven los primeros 16 (la lista del panel ? los tiene todos)
+            if (estados.Count > MaxIconosEstado)
+            {
+                var l = new List<EstadoActivo>(estados);
+                estados = l.GetRange(0, MaxIconosEstado);
+            }
             while (iconos.Count < estados.Count)
             {
                 var i = Instantiate(plantillaEstado, filaEstados);

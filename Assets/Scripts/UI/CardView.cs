@@ -387,6 +387,17 @@ namespace RiftDeck.UI
             visual.localScale = Vector3.zero;
         }
 
+        /// <summary>Aparece ya en su lugar, sin reparto (cartas guardadas del turno anterior).</summary>
+        public void MostrarYa()
+        {
+            StopCoroutine(nameof(Reparto));
+            escala = escalaObjetivo = 1f;
+            visual.localScale = Vector3.one;
+            desplazamiento = desplazamientoObjetivo = Vector2.zero;
+            vuelta = 1f;
+            if (dorso != null) dorso.gameObject.SetActive(false);
+        }
+
         public void Repartir(Vector3 desde, float retraso, Sprite reverso)
         {
             StopCoroutine(nameof(Reparto));
