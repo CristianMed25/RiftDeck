@@ -14,6 +14,10 @@
 /[Aa]ssets/_[Rr]ecovery/
 /[Aa]ssets/_[Rr]ecovery.meta
 
+# Recurso GDK generado antes del build y eliminado automáticamente después.
+/Assets/Resources/GDKEditionAutoGen/
+/Assets/Resources/GDKEditionAutoGen.meta
+
 # Archivos de IDE
 .vs/
 .vscode/
