@@ -607,12 +607,8 @@ namespace RiftDeck.UI
             if (!arma || Efectos.hitmarker == null) yield break;
 
             var marca = NuevaImagen(capa, fondo, Efectos.hitmarker, punto);
-            // aparece al doble y se encoge, como el "tic" del acierto
-            marca.rectTransform.localScale = Vector3.one * 2;
-            yield return new WaitForSeconds(0.04f);
-            marca.rectTransform.localScale = Vector3.one;
-            yield return new WaitForSeconds(0.12f);
-            Destroy(marca.gameObject);
+            marca.transform.SetAsLastSibling();
+            yield return Hitmarker.Animar(marca);
         }
 
         IEnumerator Cuadros(Transform capa, RectTransform fondo, Sprite[] cuadros, Vector2 punto, int escala)

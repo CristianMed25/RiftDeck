@@ -97,8 +97,10 @@ namespace RiftDeck.UI
                 yield return null;
             }
             Destroy(img.gameObject);
+            // la explosión primero y la cruz encima, para que no la tape
+            Coroutine fx = efecto != null && efecto.Length > 0 ? StartCoroutine(Efecto(efecto, destino, efecto == cartas.explosion ? 2 : 1)) : null;
             if (cartas.hitmarker != null) StartCoroutine(Marca(destino));
-            if (efecto != null && efecto.Length > 0) yield return Efecto(efecto, destino, efecto == cartas.explosion ? 2 : 1);
+            if (fx != null) yield return fx;
         }
 
         IEnumerator Nuclear(Vector2 centro)
@@ -139,11 +141,8 @@ namespace RiftDeck.UI
         {
             var img = Nueva(cartas.hitmarker);
             img.rectTransform.anchoredPosition = Redondear(donde);
-            img.rectTransform.localScale = Vector3.one * 2;
-            yield return new WaitForSeconds(0.04f);
-            img.rectTransform.localScale = Vector3.one;
-            yield return new WaitForSeconds(0.1f);
-            Destroy(img.gameObject);
+            img.transform.SetAsLastSibling();
+            yield return Hitmarker.Animar(img);
         }
 
         IEnumerator Efecto(Sprite[] cuadros, Vector2 donde, int escala) =>
