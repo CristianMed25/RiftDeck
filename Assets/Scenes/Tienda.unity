@@ -4301,6 +4301,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 051780eb10efe0f4696c6ba509cf896a, type: 2}
   - {fileID: 11400000, guid: 176c2ec20c4c703449c20e48a733629a, type: 2}
   - {fileID: 11400000, guid: 82bcd21f07e2e8f408a9f421fb5307ae, type: 2}
+  - {fileID: 11400000, guid: 6428990ed61a4931b41e59280826f635, type: 2}
+  - {fileID: 11400000, guid: 4cf4c878e5174fa5afd4c5f7dfe2ec7a, type: 2}
+  - {fileID: 11400000, guid: 0a1850fa16704ae3b82808f6c02bb07a, type: 2}
+  - {fileID: 11400000, guid: c5b4b108a51e4dd8ac4fea19ba2dbb2a, type: 2}
+  - {fileID: 11400000, guid: 54a4544e1eda44df83a650dc55984dcc, type: 2}
+  - {fileID: 11400000, guid: bd75d92ce02e42f294ae3c9ec3d7d6c6, type: 2}
+  - {fileID: 11400000, guid: 3ba784b833f74f8dacd7c1e7ef234f66, type: 2}
+  - {fileID: 11400000, guid: 1335fd61b0264e1c8dccd5beb5bdb477, type: 2}
+  - {fileID: 11400000, guid: bb38fa2ef41b46deba59ffe334cd40a6, type: 2}
+  - {fileID: 11400000, guid: a1d4d41758cb4a6b862c9f4271437dff, type: 2}
+  - {fileID: 11400000, guid: ac48b797281f44b8ac22f9c0e96cab1b, type: 2}
+  - {fileID: 11400000, guid: dfabdd32438d4a8aaf18bc4124e23a00, type: 2}
   plantilla: {fileID: 968695206}
   contenido: {fileID: 1782915435}
   desplazamiento: {fileID: 942547285}

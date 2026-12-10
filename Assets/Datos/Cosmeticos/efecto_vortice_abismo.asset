@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4db31fdbed8a8f140a7fb60cec3fd6ba, type: 3}
+  m_Name: efecto_vortice_abismo
+  m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosCosmetico
+  id: efecto_vortice_abismo
+  nombre: "V?rtice Abisal"
+  categoria: 2
+  precio: 850
+  vista: {fileID: 21300000, guid: b4439ab9f44c4d94beb4d01435225717, type: 3}
+  cuadros:
+  - {fileID: 21300000, guid: b4439ab9f44c4d94beb4d01435225717, type: 3}
+  - {fileID: 21300000, guid: 7c2e332497fb4084a0e99b8fe4190ce9, type: 3}
+  - {fileID: 21300000, guid: 06c0bdcd703f47388be87ff13ed9d4f7, type: 3}
+  - {fileID: 21300000, guid: 6531a7dd98c742bfba9a7d549ea7a93b, type: 3}
+  - {fileID: 21300000, guid: 9766a449cd65487b887e8242c0df7833, type: 3}
+  - {fileID: 21300000, guid: 8f71ef86763249f798f19965763b5dbb, type: 3}

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4db31fdbed8a8f140a7fb60cec3fd6ba, type: 3}
+  m_Name: efecto_flama_solar
+  m_EditorClassIdentifier: Assembly-CSharp::RiftDeck.UI.DatosCosmetico
+  id: efecto_flama_solar
+  nombre: "Llamarada Solar"
+  categoria: 2
+  precio: 900
+  vista: {fileID: 21300000, guid: b3cc4e9f84cc4d0089b21e60980c6bfb, type: 3}
+  cuadros:
+  - {fileID: 21300000, guid: b3cc4e9f84cc4d0089b21e60980c6bfb, type: 3}
+  - {fileID: 21300000, guid: c4bb9d8de0df4ff0a2e2f8b3c98624e0, type: 3}
+  - {fileID: 21300000, guid: 4ffedb51d1254ffdbfde6d0246ae222f, type: 3}
+  - {fileID: 21300000, guid: 3a9ae6ea990343218af63a31ae5ccfdf, type: 3}
+  - {fileID: 21300000, guid: f58cab539cdc4f9db5f696b516e1f7d3, type: 3}
+  - {fileID: 21300000, guid: a976c93d40024390877a1ea97865a51b, type: 3}
