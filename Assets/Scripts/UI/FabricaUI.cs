@@ -146,6 +146,51 @@ namespace RiftDeck.UI
             return boton;
         }
 
+        /// <summary>Campo de texto de una línea con el estilo del juego (sprite 9-slice + fuente pixel).
+        /// En Android abre el teclado táctil al tocarlo. <paramref name="limite"/> 0 = sin límite.</summary>
+        public static TMP_InputField CampoTexto(Transform padre, string valorInicial, string marcador,
+            Sprite sprite, TMP_FontAsset fuente, Color colorFondo, Color colorTexto,
+            Vector2 ancla, Vector2 posicion, Vector2 tamanoRect, int limite = 0)
+        {
+            var go = new GameObject("Campo", typeof(RectTransform));
+            go.transform.SetParent(padre, false);
+            go.SetActive(false); // configurar antes de que el InputField arranque (evita avisos de init)
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = ancla;
+            rt.anchoredPosition = posicion;
+            rt.sizeDelta = tamanoRect;
+
+            var img = go.AddComponent<Image>();
+            img.color = colorFondo;
+            if (sprite != null) { img.sprite = sprite; img.type = Image.Type.Sliced; }
+
+            // Viewport con recorte y un poco de padding lateral.
+            var area = new GameObject("Area", typeof(RectTransform), typeof(RectMask2D));
+            area.transform.SetParent(rt, false);
+            var art = (RectTransform)area.transform;
+            art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one;
+            art.offsetMin = new Vector2(12, 4); art.offsetMax = new Vector2(-12, -4);
+
+            var marca = Texto(art, marcador, fuente, 20,
+                new Color(colorTexto.r, colorTexto.g, colorTexto.b, 0.45f),
+                new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            Estirar((RectTransform)marca.transform);
+            var txt = Texto(art, string.Empty, fuente, 20, colorTexto,
+                new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            Estirar((RectTransform)txt.transform);
+
+            var campo = go.AddComponent<TMP_InputField>();
+            campo.textViewport = art;
+            campo.textComponent = txt;
+            campo.placeholder = marca;
+            campo.targetGraphic = img;
+            campo.lineType = TMP_InputField.LineType.SingleLine;
+            campo.characterLimit = limite;
+            campo.text = valorInicial ?? string.Empty;
+            go.SetActive(true);
+            return campo;
+        }
+
         static void Estirar(RectTransform rt)
         {
             rt.anchorMin = Vector2.zero;
