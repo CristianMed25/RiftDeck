@@ -29,6 +29,9 @@ namespace RiftDeck.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = Referencia;
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            // Igual que las escenas del juego: 16 (= PPU de los sprites), si no el borde
+            // 9-slice de boton.png/panel.png se dibuja ~6x más grueso (el default es 100).
+            scaler.referencePixelsPerUnit = 16;
 
             go.AddComponent<GraphicRaycaster>();
             AsegurarEventSystem();
